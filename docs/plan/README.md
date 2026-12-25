@@ -5,7 +5,7 @@ Status: active
 | Milestone | Status | Note |
 |---|---|---|
 | M1: CPU and GPU usage and temperature | done 2026-12-25 | see `../modules/README.md` |
-| CI and release | doing | workflows written, first run pending |
+| CI and release | done 2026-12-25 | see `../ops/release.md` |
 | M2: VRAM, RAM, power | todo | later |
 
 ## Open items

@@ -10,14 +10,17 @@ GPU     5 %   41 °C
 
 ## Install
 
-Download the archive from [Releases](https://github.com/mixnz/cgmonitor/releases) (Linux x86_64, glibc 2.35 or newer):
-
 ```bash
-tar -xzf cgmonitor-*-x86_64-linux.tar.gz
-./cgmonitor-*-x86_64-linux/cgmonitor
+curl -fsSL https://raw.githubusercontent.com/mixnz/cgmonitor/master/install.sh | sh
 ```
 
-Or build from source with `cargo build --release`.
+This installs the latest release to `~/.local/bin` (Linux x86_64, glibc 2.35 or newer). For a specific version, append `-s -- <version>`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/mixnz/cgmonitor/master/install.sh | sh -s -- v0.1.0
+```
+
+Set `CGMONITOR_INSTALL_DIR` for `sh` to install elsewhere. To build from source, run `cargo build --release`.
 
 ## Usage
 
