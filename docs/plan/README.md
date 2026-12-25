@@ -9,7 +9,7 @@ Status: active
 | M2: VRAM, RAM | done 2026-12-25 | see `../modules/README.md` |
 | M3: power | done 2026-12-25 | see `../modules/rapl.md` |
 | M4: Windows | done 2026-12-25 | see `../modules/windows.md` |
-| M5: Windows CPU temperature | doing | built, waiting for a test on real hardware |
+| M5: Windows CPU temperature | done 2026-12-25 | see `../modules/windows.md` |
 
 ## Open items
 - Check on an idle, suspended GPU whether polling wakes it.

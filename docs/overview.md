@@ -1,4 +1,4 @@
-Status: M5 (Windows CPU temperature) built, waiting for a test
+Status: M5 done, released as v0.5.0
 
 # Overview
 
