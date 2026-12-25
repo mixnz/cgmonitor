@@ -1,10 +1,11 @@
 [package]
 name = "cgmonitor"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/mixnz/cgmonitor"
 
 [dependencies]
-ctrlc = { version = "3.5.4", features = ["termination"] }
+libc = "0.2.192"
 nvml-wrapper = "0.13.0"
+signal-hook = "0.4.6"

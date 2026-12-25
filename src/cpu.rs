@@ -3,6 +3,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+use crate::mem;
 use crate::ui::Reading;
 
 const STAT_PATH: &str = "/proc/stat";
@@ -97,6 +98,7 @@ impl CpuSampler {
         Reading {
             usage,
             temp: self.temp_input.as_deref().and_then(read_temp),
+            memory: mem::sample(),
         }
     }
 }

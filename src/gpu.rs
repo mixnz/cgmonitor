@@ -5,7 +5,7 @@ use std::ffi::OsStr;
 use nvml_wrapper::Nvml;
 use nvml_wrapper::enum_wrappers::device::TemperatureSensor;
 
-use crate::ui::Reading;
+use crate::ui::{Memory, Reading};
 
 // The unversioned name only exists when the NVML development package is installed.
 const NVML_LIBRARY: &str = "libnvidia-ml.so.1";
@@ -44,6 +44,10 @@ impl Gpu {
                 .temperature(TemperatureSensor::Gpu)
                 .ok()
                 .map(|degrees| degrees as f32),
+            memory: device.memory_info().ok().map(|info| Memory {
+                used: info.used,
+                total: info.total,
+            }),
         }
     }
 }

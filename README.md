@@ -1,11 +1,11 @@
 # cgmonitor
 
-Lightweight terminal monitor for CPU and NVIDIA GPU usage and temperature.
+Lightweight terminal monitor for CPU and NVIDIA GPU usage, temperature and memory.
 
 ```
-      Usage    Temp
-CPU    23 %   45 °C
-GPU     5 %   41 °C
+      Usage    Temp            Memory
+CPU    23 %   45 °C    6.4 / 32.0 GiB
+GPU     5 %   41 °C    0.4 /  8.0 GiB
 ```
 
 ## Install

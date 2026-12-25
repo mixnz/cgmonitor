@@ -7,7 +7,10 @@ Status: implemented (M1)
 - Invalid or unknown arguments print usage and exit with code 2.
 - Values that do not fit a `Duration` (`inf`, `nan`, `1e300`) are invalid.
 - Loop: sample, render, wait. The first wait is `min(200 ms, interval)`.
-- SIGINT, SIGTERM and SIGHUP end the loop promptly, even with a long interval.
+- SIGINT, SIGTERM, SIGHUP and SIGQUIT end the loop promptly, even with a long interval.
+- SIGTSTP restores the terminal and stops the process; after SIGCONT a new table is drawn below.
+- SIGWINCH clears the screen and repaints the last sample at once.
+- Nothing is drawn while another process group owns the terminal (after `bg`).
 - A failed write to stdout (closed terminal or pipe) ends the loop without panicking.
 
 ## Interface

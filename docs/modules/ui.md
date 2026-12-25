@@ -4,19 +4,21 @@ Status: implemented (M1)
 
 ## Layout
 ```
-      Usage    Temp
-CPU    23 %   45 °C
-GPU     5 %   41 °C
+      Usage    Temp            Memory
+CPU    23 %   45 °C    6.4 / 32.0 GiB
+GPU     5 %   41 °C    0.4 /  8.0 GiB
 ```
 
 ## Rules
 - Redraw in place with ANSI codes to avoid flicker.
-- Hide the cursor while running and restore it on exit.
+- While running: cursor hidden, line wrapping off (narrow terminals cut rows), keyboard echo off.
+- All three are restored on exit and suspend (`term.rs`); typed input is discarded.
 - Missing values show `N/A`, keeping columns aligned.
 
 ## Interface
-- `Reading { usage: Option<f32>, temp: Option<f32> }`: one row of values.
+- `Reading { usage, temp: Option<f32>, memory: Option<Memory> }`: one row of values; `Memory { used, total }` in bytes.
 - `render(cpu: Reading, gpu: Reading) -> String`: three lines, each ending in clear-to-end-of-line.
 
 ## Required tests
+- `python3 tests/terminal_test.py` (needs a release build, run by CI): echo, wrapping, Ctrl+Z, resume, Ctrl+C, Ctrl+\.
 - Rendering with all values, and with `None` values, keeps the columns aligned.

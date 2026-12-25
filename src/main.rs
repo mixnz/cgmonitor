@@ -1,21 +1,24 @@
 mod cpu;
 mod gpu;
+mod mem;
+mod term;
 mod ui;
 
 use std::io::{self, Write};
 use std::process::ExitCode;
-use std::sync::mpsc::{self, Receiver, RecvTimeoutError};
-use std::time::Duration;
+use std::sync::mpsc::{Receiver, RecvTimeoutError};
+use std::time::{Duration, Instant};
 
 use cpu::CpuSampler;
 use gpu::Gpu;
+use term::{Echo, Event};
 
 const DEFAULT_INTERVAL: Duration = Duration::from_secs(1);
 const MIN_INTERVAL: Duration = Duration::from_millis(100);
 /// Upper bound of the first wait, so CPU usage appears quickly.
 const WARMUP: Duration = Duration::from_millis(200);
-const HIDE_CURSOR: &str = "\x1b[?25l";
-const SHOW_CURSOR: &str = "\x1b[?25h";
+/// How long to wait for the `SIGCONT` that follows a suspension.
+const RESUME_GRACE: Duration = Duration::from_millis(100);
 /// Moves back to the first of the three rendered lines.
 const CURSOR_TO_TOP: &str = "\x1b[3A\r";
 
@@ -35,21 +38,63 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Option<Duration> {
     Some(interval)
 }
 
-/// Redraws until a signal arrives or stdout can no longer be written.
-fn run(interval: Duration, stop: &Receiver<()>, out: &mut impl Write) -> io::Result<()> {
+/// Redraws until asked to stop or stdout can no longer be written.
+fn run(
+    interval: Duration,
+    events: &Receiver<Event>,
+    echo: &Echo,
+    out: &mut impl Write,
+) -> io::Result<()> {
     let mut cpu = CpuSampler::new();
     let gpu = Gpu::new();
     let mut wait = interval.min(WARMUP);
-    let mut prefix = HIDE_CURSOR;
+    // `ENTER` draws a new table where the cursor is; `CURSOR_TO_TOP` redraws it.
+    let mut prefix = term::ENTER;
     loop {
         let screen = ui::render(cpu.sample(), gpu.sample());
-        write!(out, "{prefix}{screen}")?;
-        out.flush()?;
-        if stop.recv_timeout(wait) != Err(RecvTimeoutError::Timeout) {
-            return Ok(());
+        if term::in_background() {
+            prefix = term::ENTER;
+        } else {
+            echo.disable();
+            write!(out, "{prefix}{screen}")?;
+            out.flush()?;
+            prefix = CURSOR_TO_TOP;
         }
-        wait = interval;
-        prefix = CURSOR_TO_TOP;
+        // A resize only repaints the last sample; the sampling period is unchanged.
+        let started = Instant::now();
+        let event = loop {
+            match events.recv_timeout(wait.saturating_sub(started.elapsed())) {
+                Ok(Event::Resize) if !term::in_background() => {
+                    write!(out, "{}{}{screen}", term::CLEAR, term::ENTER)?;
+                    out.flush()?;
+                    prefix = CURSOR_TO_TOP;
+                }
+                Ok(Event::Resize) => {}
+                other => break other,
+            }
+        };
+        match event {
+            Err(RecvTimeoutError::Timeout) => wait = interval,
+            Ok(Event::Resume) => prefix = term::ENTER,
+            Ok(Event::Suspend) => {
+                write!(out, "{}", term::LEAVE)?;
+                out.flush()?;
+                echo.restore();
+                term::suspend();
+                // Consume the matching resume, so the table is not drawn twice.
+                loop {
+                    match events.recv_timeout(RESUME_GRACE) {
+                        Ok(Event::Stop) => return Ok(()),
+                        Ok(Event::Suspend | Event::Resize) => {}
+                        Ok(Event::Resume) | Err(_) => break,
+                    }
+                }
+                prefix = term::ENTER;
+            }
+            // Handled while waiting above.
+            Ok(Event::Resize) => {}
+            Ok(Event::Stop) | Err(RecvTimeoutError::Disconnected) => return Ok(()),
+        }
     }
 }
 
@@ -58,18 +103,18 @@ fn main() -> ExitCode {
         eprintln!("Usage: cgmonitor [-n seconds]  (default 1, minimum 0.1)");
         return ExitCode::from(2);
     };
-    let (sender, stop) = mpsc::channel();
-    let handler = ctrlc::set_handler(move || {
-        let _ = sender.send(());
-    });
-    if let Err(error) = handler {
-        eprintln!("cgmonitor: cannot install signal handler: {error}");
-        return ExitCode::FAILURE;
-    }
+    let events = match term::events() {
+        Ok(events) => events,
+        Err(error) => {
+            eprintln!("cgmonitor: cannot install signal handler: {error}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let echo = Echo::new();
     let mut out = io::stdout().lock();
     // A write error means the terminal or pipe is gone: exit quietly.
-    let _ = run(interval, &stop, &mut out);
-    let _ = write!(out, "{SHOW_CURSOR}");
+    let _ = run(interval, &events, &echo, &mut out);
+    let _ = write!(out, "{}", term::LEAVE);
     let _ = out.flush();
     ExitCode::SUCCESS
 }
