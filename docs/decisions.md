@@ -8,3 +8,5 @@ Status: active
 - 2026-12-25: Parse `-n` with `std::env`, no argument-parsing crate. Reason: one option. By: author, approved by owner.
 - 2026-12-25: Second sample after at most 200 ms, so CPU usage does not stay `N/A` for a long interval. By: author, approved by owner.
 - 2026-12-25: `ctrlc` with `termination`, so SIGTERM and SIGHUP also restore the cursor. By: author, approved by owner.
+- 2026-12-25: MIT license; keep the branch name `master`. By: owner.
+- 2026-12-25: Release on `v*` tags, Linux x86_64 glibc only. Reason: the owner controls when to release; musl cannot load NVML. By: author, approved by owner.
