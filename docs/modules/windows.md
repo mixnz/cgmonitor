@@ -13,7 +13,8 @@ Same screen as Linux. Shared code: `cpu.rs` (arithmetic), `gpu.rs`, `ui.rs`, `te
 - GPU: NVML from `%SystemRoot%\System32\nvml.dll` (full path, no DLL planting).
 
 ## Console (`term.rs`)
-- ANSI codes enabled, echo off; modes restored on exit. Ctrl+C and window close through `ctrlc`.
+- ANSI codes enabled, echo off; modes restored on exit.
+- QuickEdit off while running: a click would otherwise select text and pause all output. So text cannot be selected by dragging. Ctrl+C and window close through `ctrlc`.
 - Resizes are found by polling the window size every 200 ms. No job control.
 
 ## Running elevated

@@ -7,12 +7,12 @@ use std::time::Duration;
 
 use windows_sys::Win32::Foundation::HANDLE;
 use windows_sys::Win32::System::Console::{
-    CONSOLE_SCREEN_BUFFER_INFO, ENABLE_ECHO_INPUT, ENABLE_PROCESSED_OUTPUT,
-    ENABLE_VIRTUAL_TERMINAL_PROCESSING, FlushConsoleInputBuffer, GetConsoleMode,
-    GetConsoleScreenBufferInfo, GetStdHandle, STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, SetConsoleMode,
+    CONSOLE_SCREEN_BUFFER_INFO, ENABLE_PROCESSED_OUTPUT, ENABLE_VIRTUAL_TERMINAL_PROCESSING,
+    FlushConsoleInputBuffer, GetConsoleMode, GetConsoleScreenBufferInfo, GetStdHandle,
+    STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, SetConsoleMode,
 };
 
-use crate::term::Event;
+use crate::term::{ENABLE_EXTENDED_FLAGS, Event, quiet_input_mode};
 
 /// Windows has no resize signal, so the window size is polled.
 const RESIZE_POLL: Duration = Duration::from_millis(200);
@@ -103,10 +103,10 @@ impl Console {
         console
     }
 
-    /// Turns keyboard echo off.
+    /// Turns off echo, and QuickEdit, so a mouse click cannot freeze the screen.
     pub fn quiet(&self) {
         if let Some(mode) = self.input_mode {
-            set_mode(self.input, mode & !ENABLE_ECHO_INPUT);
+            set_mode(self.input, quiet_input_mode(mode));
         }
     }
 
@@ -115,7 +115,8 @@ impl Console {
         if let Some(mode) = self.input_mode {
             // SAFETY: flushes the input buffer of a console handle.
             unsafe { FlushConsoleInputBuffer(self.input) };
-            set_mode(self.input, mode);
+            // Without the extended flags bit QuickEdit would stay off.
+            set_mode(self.input, mode | ENABLE_EXTENDED_FLAGS);
         }
     }
 }

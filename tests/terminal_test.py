@@ -47,6 +47,9 @@ class Monitor:
     def echo_enabled(self):
         return bool(termios.tcgetattr(self.fd)[3] & termios.ECHO)
 
+    def flow_control(self):
+        return bool(termios.tcgetattr(self.fd)[0] & termios.IXON)
+
     def wait(self, flags=0, seconds=2):
         end = time.time() + seconds
         while time.time() < end:
@@ -73,6 +76,12 @@ os.write(app.fd, b"abc\n\n")
 typed = app.read()
 check("typed keys do not appear on screen", "abc" not in typed and "\r\n\r\n" not in typed)
 
+os.write(app.fd, b"\x13")  # Ctrl+S
+time.sleep(0.3)
+app.read(0.2)
+check("Ctrl+S does not freeze the screen", app.read().count("Usage") > 0)
+check("flow control is off while running", not app.flow_control())
+
 # A long interval shows that a resize redraws at once, without waiting for the next sample.
 slow = Monitor(interval="30")
 slow.read(1.0)
@@ -87,6 +96,7 @@ suspended = app.seen + app.read(0.3)
 check("Ctrl+Z stops the process", status is not None and os.WIFSTOPPED(status))
 check("Ctrl+Z restores the cursor and wrapping", SHOW_CURSOR in suspended and WRAP_ON in suspended)
 check("Ctrl+Z restores echo", app.echo_enabled())
+check("Ctrl+Z restores flow control", app.flow_control())
 os.kill(app.pid, signal.SIGCONT)
 resumed = app.read()
 check("resume hides the cursor again", HIDE_CURSOR in resumed and WRAP_OFF in resumed)

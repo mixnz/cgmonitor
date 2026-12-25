@@ -16,3 +16,35 @@ pub enum Event {
     Resume,
     Resize,
 }
+
+// Console mode bits from `wincon.h`, declared here so the arithmetic is testable anywhere.
+#[cfg(any(windows, test))]
+const ENABLE_ECHO_INPUT: u32 = 0x4;
+#[cfg(any(windows, test))]
+const ENABLE_QUICK_EDIT_MODE: u32 = 0x40;
+#[cfg(any(windows, test))]
+pub const ENABLE_EXTENDED_FLAGS: u32 = 0x80;
+
+/// Input mode while running: no echo, and no QuickEdit, which pauses all output
+/// as soon as the window is clicked.
+#[cfg(any(windows, test))]
+pub fn quiet_input_mode(mode: u32) -> u32 {
+    (mode & !(ENABLE_ECHO_INPUT | ENABLE_QUICK_EDIT_MODE)) | ENABLE_EXTENDED_FLAGS
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const PROCESSED_AND_LINE: u32 = 0x3;
+    const ECHO: u32 = 0x4;
+    const QUICK_EDIT: u32 = 0x40;
+    const EXTENDED_FLAGS: u32 = 0x80;
+
+    #[test]
+    fn quiet_input_turns_off_echo_and_quick_edit() {
+        let mode = quiet_input_mode(PROCESSED_AND_LINE | ECHO | QUICK_EDIT);
+        // QuickEdit only changes when the extended flags bit is set too.
+        assert_eq!(mode, PROCESSED_AND_LINE | EXTENDED_FLAGS);
+    }
+}

@@ -46,7 +46,7 @@ pub fn in_background() -> bool {
     owned_by_others(libc::STDOUT_FILENO)
 }
 
-/// Terminal mode of stdin (keyboard echo), restored on drop.
+/// Terminal mode of stdin (keyboard echo, flow control), restored on drop.
 pub struct Console {
     original: Option<libc::termios>,
 }
@@ -61,10 +61,12 @@ impl Console {
         }
     }
 
-    /// Turns echo off. Safe to repeat; does nothing in the background.
+    /// Turns off echo, and Ctrl+S flow control, which would freeze the screen.
+    /// Safe to repeat; does nothing in the background.
     pub fn quiet(&self) {
         if let Some(mut mode) = self.original {
             mode.c_lflag &= !(libc::ECHO | libc::ECHONL);
+            mode.c_iflag &= !libc::IXON;
             apply(&mode);
         }
     }

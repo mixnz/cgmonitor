@@ -11,7 +11,7 @@ GPU     5 %   41 °C    0.4 /  8.0 GiB     N/A
 
 ## Rules
 - Redraw in place with ANSI codes to avoid flicker.
-- While running: cursor hidden, line wrapping off (narrow terminals cut rows), keyboard echo off.
+- While running: cursor hidden, line wrapping off (narrow terminals cut rows), keyboard echo off, Ctrl+S flow control off (it would freeze the screen).
 - All three are restored on exit and suspend (`term.rs`); typed input is discarded.
 - Missing values show `N/A`, keeping columns aligned.
 
@@ -20,5 +20,5 @@ GPU     5 %   41 °C    0.4 /  8.0 GiB     N/A
 - `render(cpu, gpu: Reading, hint: Option<&str>) -> String`: three lines plus the hint, each ending in clear-to-end-of-line.
 
 ## Required tests
-- `python3 tests/terminal_test.py` (needs a release build, run by CI): echo, wrapping, Ctrl+Z, resume, Ctrl+C, Ctrl+\.
+- `python3 tests/terminal_test.py` (needs a release build, run by CI): echo, Ctrl+S, wrapping, Ctrl+Z, resume, Ctrl+C, Ctrl+\.
 - Rendering with all values, and with `None` values, keeps the columns aligned.
