@@ -12,3 +12,5 @@ Status: active
 - 2026-12-25: Release on `v*` tags, Linux x86_64 glibc only. Reason: the owner controls when to release; musl cannot load NVML. By: author, approved by owner.
 - 2026-12-25: Memory is a third column (RAM on the CPU row, VRAM on the GPU row); power moves to M3. By: owner.
 - 2026-12-25: `signal-hook` and `libc` replace `ctrlc`. Reason: Ctrl+Z, Ctrl+\ and keyboard echo need handling too. By: author.
+- 2026-12-25: `install.sh` installs to `/usr/local/bin` by default, so `sudo cgmonitor` finds it. By: owner.
+- 2026-12-25: Power column: GPU through NVML, CPU through RAPL only when readable; the app never asks for root; no estimated values. By: owner.

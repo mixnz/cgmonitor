@@ -16,13 +16,16 @@ pub struct Reading {
     pub temp: Option<f32>,
     /// RAM on the CPU row, VRAM on the GPU row.
     pub memory: Option<Memory>,
+    /// Power draw in watts.
+    pub power: Option<f32>,
 }
 
 /// Three lines of output, each ending in clear-to-end-of-line.
 pub fn render(cpu: Reading, gpu: Reading) -> String {
     format!(
-        "      Usage    Temp{:>18}\x1b[K\n{}{}",
+        "      Usage    Temp{:>18}{:>8}\x1b[K\n{}{}",
         "Memory",
+        "Power",
         row("CPU", cpu),
         row("GPU", gpu)
     )
@@ -30,10 +33,11 @@ pub fn render(cpu: Reading, gpu: Reading) -> String {
 
 fn row(name: &str, reading: Reading) -> String {
     format!(
-        "{name}{:>8}{:>8}{:>18}\x1b[K\n",
+        "{name}{:>8}{:>8}{:>18}{:>8}\x1b[K\n",
         cell(reading.usage, "%"),
         cell(reading.temp, "°C"),
-        memory_cell(reading.memory)
+        memory_cell(reading.memory),
+        cell(reading.power, "W")
     )
 }
 
@@ -73,17 +77,19 @@ mod tests {
             usage: Some(23.4),
             temp: Some(45.0),
             memory: memory(22, 16),
+            power: None,
         };
         let gpu = Reading {
             usage: Some(100.0),
             temp: Some(101.0),
             memory: memory(1, 2),
+            power: Some(185.4),
         };
         assert_eq!(
             render(cpu, gpu),
-            "      Usage    Temp            Memory\x1b[K\n\
-             CPU    23 %   45 °C    2.2 / 16.0 GiB\x1b[K\n\
-             GPU   100 %  101 °C    0.1 /  2.0 GiB\x1b[K\n"
+            "      Usage    Temp            Memory   Power\x1b[K\n\
+             CPU    23 %   45 °C    2.2 / 16.0 GiB     N/A\x1b[K\n\
+             GPU   100 %  101 °C    0.1 /  2.0 GiB   185 W\x1b[K\n"
         );
     }
 
@@ -95,9 +101,9 @@ mod tests {
         };
         assert_eq!(
             render(Reading::default(), gpu),
-            "      Usage    Temp            Memory\x1b[K\n\
-             CPU     N/A     N/A               N/A\x1b[K\n\
-             GPU     5 %     N/A               N/A\x1b[K\n"
+            "      Usage    Temp            Memory   Power\x1b[K\n\
+             CPU     N/A     N/A               N/A     N/A\x1b[K\n\
+             GPU     5 %     N/A               N/A     N/A\x1b[K\n"
         );
     }
 
@@ -109,7 +115,7 @@ mod tests {
         };
         let screen = render(cpu, Reading::default());
         let row = screen.lines().nth(1).unwrap();
-        assert!(row.ends_with(" 100.0 / 128.0 GiB\x1b[K"), "{row:?}");
+        assert!(row.contains(" 100.0 / 128.0 GiB "), "{row:?}");
         assert_eq!(
             row.chars().count(),
             screen.lines().nth(2).unwrap().chars().count()

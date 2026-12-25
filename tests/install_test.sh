@@ -40,7 +40,7 @@ case "$url" in
     */releases/latest)
         [ -n "$format" ] && printf '%s' "${url%/latest}/tag/v0.2.0" ;;
     */releases/download/*)
-        cp "$FAKE_RELEASES/${url#*/releases/download/}" "$out" 2>/dev/null || exit 22 ;;
+        cat "$FAKE_RELEASES/${url#*/releases/download/}" >"$out" 2>/dev/null || exit 22 ;;
     *) exit 22 ;;
 esac
 EOF
@@ -57,7 +57,7 @@ chmod +x "$work/fake/curl" "$work/fake/uname"
 install_into() {
     dir=$1
     shift
-    PATH="$work/fake:$PATH" FAKE_RELEASES="$work/releases" CGMONITOR_INSTALL_DIR="$dir" \
+    PATH="$work/fake:$PATH" FAKE_RELEASES="$work/releases" CGMONITOR_INSTALL_DIR="$dir" HOME="$work/home" \
         sh -s -- "$@" <"$repo_dir/install.sh" >"$work/log" 2>&1
 }
 
@@ -101,5 +101,63 @@ check "explains the malformed version" "$(grep -c 'invalid version' "$work/log")
 FAKE_ARCH=aarch64 install_into "$work/arm"
 check "refuses an unsupported machine" "$?" 1
 check "installs nothing on an unsupported machine" "$(installed_version "$work/arm")" none
+
+# The default directory is checked with commands that only record what they would do,
+# so nothing is written to the real system.
+mkdir -p "$work/dry"
+for tool in sudo mkdir cp chmod mv; do
+    printf '#!/bin/sh\necho "%s $*" >>"$FAKE_CALLS"\n' "$tool" >"$work/dry/$tool"
+    chmod +x "$work/dry/$tool"
+done
+: >"$work/calls"
+PATH="$work/dry:$work/fake:$PATH" FAKE_RELEASES="$work/releases" FAKE_CALLS="$work/calls" HOME="$work/home" \
+    sh <"$repo_dir/install.sh" >"$work/log" 2>&1
+check "installs to /usr/local/bin by default" \
+    "$(grep -c 'mv -f /usr/local/bin/.cgmonitor.new /usr/local/bin/cgmonitor$' "$work/calls")" 1
+
+# A fake sudo that unlocks the directory for the one command it runs.
+cat >"$work/fake/sudo" <<'EOF'
+#!/bin/sh
+[ -n "${FAKE_SUDO_DENIES:-}" ] && exit 1
+echo "$*" >>"$FAKE_LOCKED.calls"
+chmod u+w "$FAKE_LOCKED"
+"$@"
+status=$?
+chmod u-w "$FAKE_LOCKED"
+exit $status
+EOF
+chmod +x "$work/fake/sudo"
+
+# Root can write anywhere, so these cases only make sense as a normal user.
+if [ "$(id -u)" -ne 0 ]; then
+    mkdir -p "$work/locked"
+    chmod 555 "$work/locked"
+    export FAKE_LOCKED="$work/locked"
+
+    FAKE_SUDO_DENIES=1 install_into "$work/locked"
+    check "fails when sudo is refused" "$?" 1
+    check "installs nothing when sudo is refused" "$(installed_version "$work/locked")" none
+    check "shows how to install without sudo" \
+        "$(grep -c 'CGMONITOR_INSTALL_DIR="$HOME/.local/bin" sh' "$work/log")" 1
+
+    install_into "$work/locked"
+    check "uses sudo for a protected directory" "$(installed_version "$work/locked")" v0.2.0
+
+    rm -f "$work/locked.calls"
+    install_into "$work/unprotected"
+    check "does not use sudo for a writable directory" \
+        "$([ -e "$work/locked.calls" ] && echo used || echo unused)" unused
+    chmod 755 "$work/locked"
+fi
+
+mkdir -p "$work/home/.local/bin"
+: >"$work/home/.local/bin/cgmonitor"
+chmod +x "$work/home/.local/bin/cgmonitor"
+install_into "$work/shadowed"
+check "warns about an older copy in ~/.local/bin" \
+    "$(grep -c "rm $work/home/.local/bin/cgmonitor" "$work/log")" 1
+install_into "$work/home/.local/bin"
+check "does not warn when installing over that copy" \
+    "$(grep -c "rm $work/home/.local/bin/cgmonitor" "$work/log")" 0
 
 [ "$failures" -eq 0 ]

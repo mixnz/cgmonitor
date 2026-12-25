@@ -1,4 +1,4 @@
-Status: M2 done, M3 not started
+Status: M3 done, not released
 
 # Overview
 
@@ -7,8 +7,7 @@ A terminal app that shows CPU and NVIDIA GPU usage and temperature, refreshed ev
 
 ## Goals
 - `cgmonitor [-n seconds]`, default 1; decimals allowed, minimum 0.1.
-- Metrics: CPU and GPU usage and temperature, RAM and VRAM.
-- Easy to extend later with power.
+- Metrics: CPU and GPU usage and temperature, RAM and VRAM, CPU and GPU power where readable.
 
 ## Non-goals (first version)
 - Multiple GPUs, per-core usage, graphs, logging, config files, non-Linux systems.

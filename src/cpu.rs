@@ -4,6 +4,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use crate::mem;
+use crate::rapl::PowerMeter;
 use crate::ui::Reading;
 
 const STAT_PATH: &str = "/proc/stat";
@@ -76,6 +77,7 @@ fn read_trimmed(path: &Path) -> Option<String> {
 pub struct CpuSampler {
     previous: Option<CpuTimes>,
     temp_input: Option<PathBuf>,
+    power: PowerMeter,
 }
 
 impl CpuSampler {
@@ -83,6 +85,7 @@ impl CpuSampler {
         Self {
             previous: None,
             temp_input: find_temp_input(Path::new(HWMON_ROOT)),
+            power: PowerMeter::new(),
         }
     }
 
@@ -99,6 +102,7 @@ impl CpuSampler {
             usage,
             temp: self.temp_input.as_deref().and_then(read_temp),
             memory: mem::sample(),
+            power: self.power.sample(),
         }
     }
 }

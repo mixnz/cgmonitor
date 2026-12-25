@@ -5,6 +5,7 @@ Status: implemented (M1)
 ## Rules
 - Initialize NVML once through `nvml-wrapper`, loading `libnvidia-ml.so.1`.
 - Device index 0 only.
+- Power: `power_usage()` (milliwatts); unsupported GPUs give `None`.
 - VRAM: `memory_info()` (NVML v2, `used` excludes driver-reserved memory), shown on the GPU row.
 - Usage: `utilization_rates().gpu` (share of time a kernel was running).
 - Temperature: GPU core sensor, degrees Celsius.

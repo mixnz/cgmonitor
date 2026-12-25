@@ -4,9 +4,9 @@ Status: implemented (M1)
 
 ## Layout
 ```
-      Usage    Temp            Memory
-CPU    23 %   45 °C    6.4 / 32.0 GiB
-GPU     5 %   41 °C    0.4 /  8.0 GiB
+      Usage    Temp            Memory   Power
+CPU    23 %   45 °C    6.4 / 32.0 GiB    15 W
+GPU     5 %   41 °C    0.4 /  8.0 GiB     N/A
 ```
 
 ## Rules
@@ -16,7 +16,7 @@ GPU     5 %   41 °C    0.4 /  8.0 GiB
 - Missing values show `N/A`, keeping columns aligned.
 
 ## Interface
-- `Reading { usage, temp: Option<f32>, memory: Option<Memory> }`: one row of values; `Memory { used, total }` in bytes.
+- `Reading { usage, temp, power: Option<f32>, memory: Option<Memory> }`: one row of values; `Memory { used, total }` in bytes.
 - `render(cpu: Reading, gpu: Reading) -> String`: three lines, each ending in clear-to-end-of-line.
 
 ## Required tests

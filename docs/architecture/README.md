@@ -3,7 +3,7 @@ Status: implemented (M1)
 # Architecture
 
 ```
-/proc/stat, /sys/class/hwmon -> cpu.rs --+   (cpu.rs takes RAM from mem.rs: /proc/meminfo)
+/proc/stat, /sys/class/hwmon -> cpu.rs --+   (cpu.rs takes RAM from mem.rs, power from rapl.rs)
                                          +-> main.rs (loop) -> ui.rs -> stdout
 libnvidia-ml.so.1 (NVML)     -> gpu.rs --+
 ```

@@ -48,6 +48,8 @@ impl Gpu {
                 used: info.used,
                 total: info.total,
             }),
+            // NVML reports milliwatts.
+            power: device.power_usage().ok().map(|mw| mw as f32 / 1000.0),
         }
     }
 }

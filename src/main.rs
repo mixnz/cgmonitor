@@ -1,6 +1,7 @@
 mod cpu;
 mod gpu;
 mod mem;
+mod rapl;
 mod term;
 mod ui;
 
