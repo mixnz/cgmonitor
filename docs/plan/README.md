@@ -13,5 +13,4 @@ Status: active
 
 ## Open items
 - Check on an idle, suspended GPU whether polling wakes it.
-- Check GPU power on a GPU that supports it.
 - Run the README group-permission commands for RAPL (untested).
