@@ -1,18 +1,26 @@
 mod cpu;
 mod gpu;
-mod mem;
-mod rapl;
 mod term;
 mod ui;
+
+#[cfg(unix)]
+mod linux;
+#[cfg(unix)]
+use linux as platform;
+#[cfg(windows)]
+mod windows;
+#[cfg(windows)]
+use windows as platform;
 
 use std::io::{self, Write};
 use std::process::ExitCode;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
-use cpu::CpuSampler;
 use gpu::Gpu;
-use term::{Echo, Event};
+use platform::cpu::CpuSampler;
+use platform::term::{Console, events, in_background, suspend};
+use term::Event;
 
 const DEFAULT_INTERVAL: Duration = Duration::from_secs(1);
 const MIN_INTERVAL: Duration = Duration::from_millis(100);
@@ -42,8 +50,8 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Option<Duration> {
 /// Redraws until asked to stop or stdout can no longer be written.
 fn run(
     interval: Duration,
-    events: &Receiver<Event>,
-    echo: &Echo,
+    signals: &Receiver<Event>,
+    console: &Console,
     out: &mut impl Write,
 ) -> io::Result<()> {
     let mut cpu = CpuSampler::new();
@@ -53,10 +61,10 @@ fn run(
     let mut prefix = term::ENTER;
     loop {
         let screen = ui::render(cpu.sample(), gpu.sample());
-        if term::in_background() {
+        if in_background() {
             prefix = term::ENTER;
         } else {
-            echo.disable();
+            console.quiet();
             write!(out, "{prefix}{screen}")?;
             out.flush()?;
             prefix = CURSOR_TO_TOP;
@@ -64,8 +72,8 @@ fn run(
         // A resize only repaints the last sample; the sampling period is unchanged.
         let started = Instant::now();
         let event = loop {
-            match events.recv_timeout(wait.saturating_sub(started.elapsed())) {
-                Ok(Event::Resize) if !term::in_background() => {
+            match signals.recv_timeout(wait.saturating_sub(started.elapsed())) {
+                Ok(Event::Resize) if !in_background() => {
                     write!(out, "{}{}{screen}", term::CLEAR, term::ENTER)?;
                     out.flush()?;
                     prefix = CURSOR_TO_TOP;
@@ -80,11 +88,11 @@ fn run(
             Ok(Event::Suspend) => {
                 write!(out, "{}", term::LEAVE)?;
                 out.flush()?;
-                echo.restore();
-                term::suspend();
+                console.restore();
+                suspend();
                 // Consume the matching resume, so the table is not drawn twice.
                 loop {
-                    match events.recv_timeout(RESUME_GRACE) {
+                    match signals.recv_timeout(RESUME_GRACE) {
                         Ok(Event::Stop) => return Ok(()),
                         Ok(Event::Suspend | Event::Resize) => {}
                         Ok(Event::Resume) | Err(_) => break,
@@ -104,17 +112,17 @@ fn main() -> ExitCode {
         eprintln!("Usage: cgmonitor [-n seconds]  (default 1, minimum 0.1)");
         return ExitCode::from(2);
     };
-    let events = match term::events() {
-        Ok(events) => events,
+    let signals = match events() {
+        Ok(signals) => signals,
         Err(error) => {
             eprintln!("cgmonitor: cannot install signal handler: {error}");
             return ExitCode::FAILURE;
         }
     };
-    let echo = Echo::new();
+    let console = Console::new();
     let mut out = io::stdout().lock();
     // A write error means the terminal or pipe is gone: exit quietly.
-    let _ = run(interval, &events, &echo, &mut out);
+    let _ = run(interval, &signals, &console, &mut out);
     let _ = write!(out, "{}", term::LEAVE);
     let _ = out.flush();
     ExitCode::SUCCESS

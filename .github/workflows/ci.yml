@@ -21,3 +21,32 @@ jobs:
       - run: cargo test --locked
       - run: cargo build --release --locked
       - run: python3 tests/terminal_test.py
+
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install Rust
+        run: rustup toolchain install stable --profile minimal -c clippy && rustup default stable
+      - name: Test the installer
+        shell: powershell
+        run: ./tests/install_test.ps1
+      - run: cargo clippy --all-targets --locked -- -D warnings
+      - run: cargo test --locked
+      - run: cargo build --release --locked
+      - name: Run the binary for a few seconds
+        shell: powershell
+        run: |
+          $app = Start-Process target\release\cgmonitor.exe -RedirectStandardOutput screen.txt -PassThru
+          Start-Sleep 3
+          if ($app.HasExited) { throw "cgmonitor exited early" }
+          Stop-Process $app
+          $app.WaitForExit()
+          $screen = Get-Content screen.txt -Raw -Encoding UTF8
+          Write-Host $screen
+          if ($screen -notmatch 'CPU\s+\d+ %') { throw "no CPU usage on screen" }
+          if ($screen -notmatch '\d+\.\d / +\d+\.\d GiB') { throw "no memory on screen" }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: cgmonitor-windows-x86_64
+          path: target/release/cgmonitor.exe

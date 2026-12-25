@@ -4,11 +4,10 @@ Status: active; first release `v0.1.0` published 2026-12-25
 
 Repository: `github.com/mixnz/cgmonitor`, branch `master`.
 
-- `.github/workflows/ci.yml`: on pushes to `master` and on pull requests; format check, clippy, tests, release build.
-- `.github/workflows/release.yml`: on `v*` tags; publishes a GitHub Release with a `.tar.gz` and its SHA-256.
-- `install.sh` (repo root, served from `master`): installs the latest or a given release into `/usr/local/bin` after checking its SHA-256; `sudo` is used only for writing into a protected directory. It relies on the archive names above. Test: `sh tests/install_test.sh` (also run by CI).
-- Target: Linux x86_64 only, built on `ubuntu-22.04` (glibc 2.35).
-- No static musl build: it could not load the NVML library.
+- `.github/workflows/ci.yml`: on pushes to `master` and on pull requests; a Linux and a Windows job. The Windows job uploads `cgmonitor.exe` as an artifact for manual testing.
+- `.github/workflows/release.yml`: on `v*` tags; builds both, then publishes one GitHub Release with a `.tar.gz`, a `.zip` and their SHA-256 files.
+- Targets: Linux x86_64 (built on `ubuntu-22.04`, glibc 2.35; no musl, it could not load NVML) and Windows x86_64 (static C runtime).
+- Installers (repo root, served from `master`): `install.sh` (`/usr/local/bin`, `sudo` only to write there) and `install.ps1` (`%LOCALAPPDATA%`, no admin). Both check SHA-256 and rely on the archive names. Tests: `tests/install_test.sh`, `tests/install_test.ps1`.
 - Not provided: arm64, `.deb`, crates.io.
 
 ## Making a release

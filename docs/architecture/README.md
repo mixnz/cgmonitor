@@ -1,4 +1,4 @@
-Status: implemented (M1)
+Status: implemented (M4); diagram shows Linux, Windows sources are in `../modules/windows.md`
 
 # Architecture
 

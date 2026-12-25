@@ -8,7 +8,17 @@ use nvml_wrapper::enum_wrappers::device::TemperatureSensor;
 use crate::ui::{Memory, Reading};
 
 // The unversioned name only exists when the NVML development package is installed.
-const NVML_LIBRARY: &str = "libnvidia-ml.so.1";
+#[cfg(unix)]
+fn library() -> String {
+    "libnvidia-ml.so.1".to_string()
+}
+
+// A full path, so a planted `nvml.dll` next to the program is never loaded.
+#[cfg(windows)]
+fn library() -> String {
+    let root = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".to_string());
+    format!(r"{root}\System32\nvml.dll")
+}
 
 /// NVML handle; empty when the library or driver is unavailable.
 pub struct Gpu {
@@ -17,7 +27,7 @@ pub struct Gpu {
 
 impl Gpu {
     pub fn new() -> Self {
-        Self::from_library(NVML_LIBRARY)
+        Self::from_library(&library())
     }
 
     pub fn from_library(name: &str) -> Self {

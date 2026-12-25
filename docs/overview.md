@@ -1,4 +1,4 @@
-Status: M3 done, not released
+Status: M4 (Windows) built, not yet run on a real Windows machine
 
 # Overview
 
@@ -10,7 +10,7 @@ A terminal app that shows CPU and NVIDIA GPU usage and temperature, refreshed ev
 - Metrics: CPU and GPU usage and temperature, RAM and VRAM, CPU and GPU power where readable.
 
 ## Non-goals (first version)
-- Multiple GPUs, per-core usage, graphs, logging, config files, non-Linux systems.
+- Multiple GPUs, per-core usage, graphs, logging, config files, systems other than Linux and Windows.
 
 ## Anti-goals
 - Spawning external tools on each refresh.

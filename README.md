@@ -8,7 +8,7 @@ CPU    23 %   45 °C    6.4 / 32.0 GiB    15 W
 GPU    87 %   68 °C    5.1 /  8.0 GiB     N/A
 ```
 
-## Install
+## Install on Linux
 
 ```bash
 curl -fsSL https://raw.githubusercontent.com/mixnz/cgmonitor/master/install.sh | sh
@@ -26,6 +26,18 @@ If `cgmonitor` is then not found, add `~/.local/bin` to your `PATH` or log in ag
 
 **A specific version:** add `-s -- <version>` after `sh`, for example `| sh -s -- v0.1.0`. To build from source, run `cargo build --release`.
 
+## Install on Windows
+
+Windows 10 or 11, 64-bit. In PowerShell (no administrator rights needed):
+
+```powershell
+irm https://raw.githubusercontent.com/mixnz/cgmonitor/master/install.ps1 | iex
+```
+
+This installs to `%LOCALAPPDATA%\Programs\cgmonitor` and adds it to your `PATH`. For a specific version, run `$env:CGMONITOR_VERSION = "v0.4.0"` first; `$env:CGMONITOR_INSTALL_DIR` changes the directory.
+
+On Windows, CPU temperature shows `N/A` (reading it needs a kernel driver), and CPU power needs no special rights.
+
 ## Usage
 
 ```bash
@@ -33,9 +45,9 @@ cgmonitor          # refresh every second
 cgmonitor -n 0.5   # refresh every 0.5 s (minimum 0.1)
 ```
 
-Stop with Ctrl+C. No root is needed, except for CPU power.
+Stop with Ctrl+C. On Linux no root is needed, except for CPU power.
 
-## CPU power
+## CPU power on Linux
 
 Linux lets only root read the CPU energy counter, so CPU power shows `N/A` for other users. Either run as root:
 
@@ -56,7 +68,7 @@ Precise power readings can leak information about what other programs are comput
 
 ## Limits
 
-- CPU temperature needs the Intel `coretemp` driver; CPU power needs RAPL (first package only). Otherwise they show `N/A`.
+- On Linux, CPU temperature needs the Intel `coretemp` driver. CPU power needs RAPL (first package only). Otherwise they show `N/A`.
 - GPU values need the NVIDIA driver and cover the first GPU only. GPU power shows `N/A` on GPUs without a readable sensor, which includes many laptops.
 - A full row is 45 columns; narrower terminals cut it off.
 
