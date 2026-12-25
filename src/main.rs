@@ -1,4 +1,6 @@
 mod cpu;
+#[cfg(any(windows, test))]
+mod cpu_temp;
 mod gpu;
 mod term;
 mod ui;
@@ -28,8 +30,6 @@ const MIN_INTERVAL: Duration = Duration::from_millis(100);
 const WARMUP: Duration = Duration::from_millis(200);
 /// How long to wait for the `SIGCONT` that follows a suspension.
 const RESUME_GRACE: Duration = Duration::from_millis(100);
-/// Moves back to the first of the three rendered lines.
-const CURSOR_TO_TOP: &str = "\x1b[3A\r";
 
 /// Parses the arguments after the program name; `None` means invalid.
 fn parse_args(mut args: impl Iterator<Item = String>) -> Option<Duration> {
@@ -47,6 +47,11 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Option<Duration> {
     Some(interval)
 }
 
+/// Moves back to the first line of a screen that was just drawn.
+fn to_top(screen: &str) -> String {
+    format!("\x1b[{}A\r", screen.lines().count())
+}
+
 /// Redraws until asked to stop or stdout can no longer be written.
 fn run(
     interval: Duration,
@@ -57,17 +62,17 @@ fn run(
     let mut cpu = CpuSampler::new();
     let gpu = Gpu::new();
     let mut wait = interval.min(WARMUP);
-    // `ENTER` draws a new table where the cursor is; `CURSOR_TO_TOP` redraws it.
-    let mut prefix = term::ENTER;
+    // `ENTER` draws a new table where the cursor is; moving up redraws it in place.
+    let mut prefix = term::ENTER.to_string();
     loop {
-        let screen = ui::render(cpu.sample(), gpu.sample());
+        let screen = ui::render(cpu.sample(), gpu.sample(), cpu.hint());
         if in_background() {
-            prefix = term::ENTER;
+            prefix = term::ENTER.to_string();
         } else {
             console.quiet();
             write!(out, "{prefix}{screen}")?;
             out.flush()?;
-            prefix = CURSOR_TO_TOP;
+            prefix = to_top(&screen);
         }
         // A resize only repaints the last sample; the sampling period is unchanged.
         let started = Instant::now();
@@ -76,7 +81,7 @@ fn run(
                 Ok(Event::Resize) if !in_background() => {
                     write!(out, "{}{}{screen}", term::CLEAR, term::ENTER)?;
                     out.flush()?;
-                    prefix = CURSOR_TO_TOP;
+                    prefix = to_top(&screen);
                 }
                 Ok(Event::Resize) => {}
                 other => break other,
@@ -84,7 +89,7 @@ fn run(
         };
         match event {
             Err(RecvTimeoutError::Timeout) => wait = interval,
-            Ok(Event::Resume) => prefix = term::ENTER,
+            Ok(Event::Resume) => prefix = term::ENTER.to_string(),
             Ok(Event::Suspend) => {
                 write!(out, "{}", term::LEAVE)?;
                 out.flush()?;
@@ -98,7 +103,7 @@ fn run(
                         Ok(Event::Resume) | Err(_) => break,
                     }
                 }
-                prefix = term::ENTER;
+                prefix = term::ENTER.to_string();
             }
             // Handled while waiting above.
             Ok(Event::Resize) => {}
@@ -112,6 +117,8 @@ fn main() -> ExitCode {
         eprintln!("Usage: cgmonitor [-n seconds]  (default 1, minimum 0.1)");
         return ExitCode::from(2);
     };
+    // Runs before the signal handlers, so Ctrl+C still ends a pending question.
+    platform::setup();
     let signals = match events() {
         Ok(signals) => signals,
         Err(error) => {

@@ -55,6 +55,7 @@ jobs:
           $name = "cgmonitor-$env:TAG-x86_64-windows"
           New-Item -ItemType Directory "dist/$name" | Out-Null
           Copy-Item target/release/cgmonitor.exe, README.md, LICENSE "dist/$name/"
+          Copy-Item -Recurse assets/pawnio "dist/$name/pawnio"
           Compress-Archive -Path "dist/$name" -DestinationPath "dist/$name.zip"
           $hash = (Get-FileHash "dist/$name.zip" -Algorithm SHA256).Hash.ToLower()
           Set-Content "dist/$name.zip.sha256" "$hash  $name.zip"

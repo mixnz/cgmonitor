@@ -1,11 +1,13 @@
-//! CPU usage from `GetSystemTimes`. Temperature needs a kernel driver, so it is not read.
+//! CPU usage from `GetSystemTimes`, temperature through PawnIO when it is usable.
 
 use windows_sys::Win32::Foundation::FILETIME;
 use windows_sys::Win32::System::Threading::GetSystemTimes;
 
 use super::mem;
 use super::power::PowerMeter;
+use super::temp::{Sensor, current_access};
 use crate::cpu::{CpuTimes, from_system_times, usage_percent};
+use crate::cpu_temp::{Access, hint};
 use crate::ui::Reading;
 
 fn ticks(time: FILETIME) -> u64 {
@@ -27,14 +29,23 @@ fn read_times() -> Option<CpuTimes> {
 pub struct CpuSampler {
     previous: Option<CpuTimes>,
     power: PowerMeter,
+    access: Access,
+    sensor: Option<Sensor>,
 }
 
 impl CpuSampler {
     pub fn new() -> Self {
+        let access = current_access();
         Self {
             previous: None,
             power: PowerMeter::new(),
+            access,
+            sensor: (access == Access::Available).then(Sensor::open).flatten(),
         }
+    }
+
+    pub fn hint(&self) -> Option<&'static str> {
+        hint(self.access)
     }
 
     pub fn sample(&mut self) -> Reading {
@@ -46,7 +57,7 @@ impl CpuSampler {
         self.previous = current;
         Reading {
             usage,
-            temp: None,
+            temp: self.sensor.as_ref().and_then(Sensor::sample),
             memory: mem::sample(),
             power: self.power.sample(),
         }

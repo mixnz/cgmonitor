@@ -1,4 +1,4 @@
-Status: M4 (Windows) built, not yet run on a real Windows machine
+Status: M5 (Windows CPU temperature) built, waiting for a test
 
 # Overview
 

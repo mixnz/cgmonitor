@@ -16,8 +16,7 @@ fn library() -> String {
 // A full path, so a planted `nvml.dll` next to the program is never loaded.
 #[cfg(windows)]
 fn library() -> String {
-    let root = std::env::var("SystemRoot").unwrap_or_else(|_| r"C:\Windows".to_string());
-    format!(r"{root}\System32\nvml.dll")
+    crate::platform::system_file("nvml.dll")
 }
 
 /// NVML handle; empty when the library or driver is unavailable.

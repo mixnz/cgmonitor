@@ -36,7 +36,18 @@ irm https://raw.githubusercontent.com/mixnz/cgmonitor/master/install.ps1 | iex
 
 This installs to `%LOCALAPPDATA%\Programs\cgmonitor` and adds it to your `PATH`. For a specific version, run `$env:CGMONITOR_VERSION = "v0.4.0"` first; `$env:CGMONITOR_INSTALL_DIR` changes the directory.
 
-On Windows, CPU temperature shows `N/A` (reading it needs a kernel driver), and CPU power needs no special rights.
+CPU power needs no special rights on Windows.
+
+## CPU temperature on Windows
+
+Windows only lets a kernel driver read it, so cgmonitor uses [PawnIO](https://pawnio.eu) (Intel CPUs only):
+
+1. Right-click `cgmonitor` and choose **Run as administrator**.
+2. The first time, answer `y` to `Install PawnIO driver for CPU temperature?`. cgmonitor downloads the official PawnIO 2.2.0 installer, checks its SHA-256 and opens it.
+
+Without administrator rights everything else still works, and the temperature shows `N/A`. The driver stays installed until you remove it under **Settings > Apps > PawnIO**.
+
+The embedded PawnIO module is LGPL-2.1-or-later, see [assets/pawnio](assets/pawnio/README.md).
 
 ## Usage
 
@@ -68,7 +79,7 @@ Precise power readings can leak information about what other programs are comput
 
 ## Limits
 
-- On Linux, CPU temperature needs the Intel `coretemp` driver. CPU power needs RAPL (first package only). Otherwise they show `N/A`.
+- CPU temperature covers Intel only: the `coretemp` driver on Linux, PawnIO on Windows. CPU power needs RAPL (first package only). Otherwise they show `N/A`.
 - GPU values need the NVIDIA driver and cover the first GPU only. GPU power shows `N/A` on GPUs without a readable sensor, which includes many laptops.
 - A full row is 45 columns; narrower terminals cut it off.
 

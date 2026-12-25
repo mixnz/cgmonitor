@@ -69,6 +69,11 @@ impl CpuSampler {
         }
     }
 
+    /// Linux needs no extra step to show a temperature.
+    pub fn hint(&self) -> Option<&'static str> {
+        None
+    }
+
     pub fn sample(&mut self) -> Reading {
         let current = fs::read_to_string(STAT_PATH)
             .ok()

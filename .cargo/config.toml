@@ -1,3 +1,4 @@
 # Link the C runtime statically, so the .exe needs no Visual C++ redistributable.
+# Imported DLLs load from System32 only: the app may run elevated from any folder.
 [target.x86_64-pc-windows-msvc]
-rustflags = ["-C", "target-feature=+crt-static"]
+rustflags = ["-C", "target-feature=+crt-static", "-C", "link-arg=/DEPENDENTLOADFLAG:0x800"]

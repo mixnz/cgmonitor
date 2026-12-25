@@ -20,15 +20,19 @@ pub struct Reading {
     pub power: Option<f32>,
 }
 
-/// Three lines of output, each ending in clear-to-end-of-line.
-pub fn render(cpu: Reading, gpu: Reading) -> String {
-    format!(
+/// The table, plus the hint line if there is one; each ending in clear-to-end-of-line.
+pub fn render(cpu: Reading, gpu: Reading, hint: Option<&str>) -> String {
+    let mut screen = format!(
         "      Usage    Temp{:>18}{:>8}\x1b[K\n{}{}",
         "Memory",
         "Power",
         row("CPU", cpu),
         row("GPU", gpu)
-    )
+    );
+    if let Some(hint) = hint {
+        screen.push_str(&format!("{hint}\x1b[K\n"));
+    }
+    screen
 }
 
 fn row(name: &str, reading: Reading) -> String {
@@ -86,7 +90,7 @@ mod tests {
             power: Some(185.4),
         };
         assert_eq!(
-            render(cpu, gpu),
+            render(cpu, gpu, None),
             "      Usage    Temp            Memory   Power\x1b[K\n\
              CPU    23 %   45 °C    2.2 / 16.0 GiB     N/A\x1b[K\n\
              GPU   100 %  101 °C    0.1 /  2.0 GiB   185 W\x1b[K\n"
@@ -100,7 +104,7 @@ mod tests {
             ..Reading::default()
         };
         assert_eq!(
-            render(Reading::default(), gpu),
+            render(Reading::default(), gpu, None),
             "      Usage    Temp            Memory   Power\x1b[K\n\
              CPU     N/A     N/A               N/A     N/A\x1b[K\n\
              GPU     5 %     N/A               N/A     N/A\x1b[K\n"
@@ -113,12 +117,21 @@ mod tests {
             memory: memory(1000, 128),
             ..Reading::default()
         };
-        let screen = render(cpu, Reading::default());
+        let screen = render(cpu, Reading::default(), None);
         let row = screen.lines().nth(1).unwrap();
         assert!(row.contains(" 100.0 / 128.0 GiB "), "{row:?}");
         assert_eq!(
             row.chars().count(),
             screen.lines().nth(2).unwrap().chars().count()
         );
+    }
+
+    #[test]
+    fn appends_the_hint_as_a_last_line() {
+        let screen = render(Reading::default(), Reading::default(), Some("do this"));
+        let lines: Vec<&str> = screen.lines().collect();
+        assert_eq!(lines.len(), 4);
+        assert_eq!(lines[3], "do this\x1b[K");
+        assert!(screen.ends_with('\n'));
     }
 }

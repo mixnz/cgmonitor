@@ -33,6 +33,8 @@ jobs:
         run: ./tests/install_test.ps1
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked
+      - name: Download and check the pinned PawnIO installer
+        run: cargo test --locked -- --ignored
       - run: cargo build --release --locked
       - name: Run the binary for a few seconds
         shell: powershell

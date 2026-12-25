@@ -53,7 +53,7 @@ impl Drop for PowerMeter {
 }
 
 fn open() -> Option<(PDH_HQUERY, PDH_HCOUNTER)> {
-    let path: Vec<u16> = COUNTER_PATH.encode_utf16().chain(Some(0)).collect();
+    let path = super::wide(COUNTER_PATH);
     // SAFETY: `path` is NUL-terminated and the out pointers are valid.
     unsafe {
         let mut query: PDH_HQUERY = std::mem::zeroed();
