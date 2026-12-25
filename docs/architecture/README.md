@@ -1,0 +1,14 @@
+Status: implemented (M1)
+
+# Architecture
+
+```
+/proc/stat, /sys/class/hwmon -> cpu.rs --+
+                                         +-> main.rs (loop) -> ui.rs -> stdout
+libnvidia-ml.so.1 (NVML)     -> gpu.rs --+
+```
+
+- Sampling and rendering run on one thread; it waits on a signal channel with a timeout.
+- Every metric is an `Option`; `None` renders as `N/A`.
+- Sources are opened or located once at startup.
+- Dependencies: `nvml-wrapper` (NVML), `ctrlc` (restore the cursor on exit).
