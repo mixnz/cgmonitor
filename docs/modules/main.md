@@ -4,6 +4,7 @@ Status: implemented (M1)
 
 ## Rules
 - `-n <seconds>`: default 1, decimals allowed, minimum 0.1.
+- `update` or `upgrade` alone updates the program (`update.md`).
 - Invalid or unknown arguments print usage and exit with code 2.
 - Values that do not fit a `Duration` (`inf`, `nan`, `1e300`) are invalid.
 - Loop: sample, render, wait. The first wait is `min(200 ms, interval)`.
@@ -14,7 +15,7 @@ Status: implemented (M1)
 - A failed write to stdout (closed terminal or pipe) ends the loop without panicking.
 
 ## Interface
-- `parse_args(args: impl Iterator<Item = String>) -> Option<Duration>` (program name excluded).
+- `parse_args(args: impl Iterator<Item = String>) -> Option<Action>`: `Monitor(interval)` or `Update` (program name excluded).
 
 ## Required tests
 - No arguments gives 1 s; `-n 0.5` gives 500 ms.

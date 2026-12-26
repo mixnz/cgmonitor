@@ -4,6 +4,8 @@
 #
 # $env:CGMONITOR_VERSION selects a release (default: latest, Windows builds start at v0.4.0).
 # $env:CGMONITOR_INSTALL_DIR overrides the target directory.
+# $env:CGMONITOR_CURRENT is set by "cgmonitor update": nothing is done if it is already that
+# version, and the user PATH is left alone.
 #
 # Errors are thrown, never "exit": with "iex" that would close the user's window.
 
@@ -20,6 +22,12 @@ function Install-Cgmonitor {
     }
     $version = 'v' + ($version -replace '^v', '')
     if ($version -notmatch '^v\d+\.\d+\.\d+$') { throw "cgmonitor install: invalid version: $version" }
+
+    $current = $env:CGMONITOR_CURRENT
+    if ($current -and ($version -eq "v$current")) {
+        Write-Host "cgmonitor $current is already the latest"
+        return
+    }
 
     $dir = $env:CGMONITOR_INSTALL_DIR
     if (-not $dir) { $dir = Join-Path $env:LOCALAPPDATA 'Programs\cgmonitor' }
@@ -47,7 +55,7 @@ function Install-Cgmonitor {
     }
 
     Write-Host "Installed cgmonitor $version to $dir\cgmonitor.exe"
-    Add-ToUserPath $dir
+    if (-not $current) { Add-ToUserPath $dir }
 }
 
 function Add-ToUserPath([string]$dir) {

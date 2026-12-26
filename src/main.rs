@@ -5,6 +5,7 @@ mod gpu;
 mod procs;
 mod term;
 mod ui;
+mod update;
 #[cfg(any(windows, test))]
 mod win_procs;
 
@@ -37,8 +38,20 @@ const WARMUP: Duration = Duration::from_millis(200);
 /// How long to wait for the `SIGCONT` that follows a suspension.
 const RESUME_GRACE: Duration = Duration::from_millis(100);
 
+#[derive(Debug, PartialEq)]
+enum Action {
+    /// Show the table, refreshed at this interval.
+    Monitor(Duration),
+    Update,
+}
+
 /// Parses the arguments after the program name; `None` means invalid.
-fn parse_args(mut args: impl Iterator<Item = String>) -> Option<Duration> {
+fn parse_args(args: impl Iterator<Item = String>) -> Option<Action> {
+    let mut args = args.peekable();
+    if matches!(args.peek().map(String::as_str), Some("update" | "upgrade")) {
+        args.next();
+        return args.next().is_none().then_some(Action::Update);
+    }
     let mut interval = DEFAULT_INTERVAL;
     while let Some(arg) = args.next() {
         if arg != "-n" {
@@ -50,7 +63,7 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Option<Duration> {
             return None;
         }
     }
-    Some(interval)
+    Some(Action::Monitor(interval))
 }
 
 /// The screen for one sample, fitted to the window as it is now.
@@ -128,10 +141,26 @@ fn run(
     }
 }
 
+fn update() -> ExitCode {
+    match update::update() {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("cgmonitor: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
 fn main() -> ExitCode {
-    let Some(interval) = parse_args(std::env::args().skip(1)) else {
-        eprintln!("Usage: cgmonitor [-n seconds]  (default 1, minimum 0.1)");
-        return ExitCode::from(2);
+    update::clean_up();
+    let interval = match parse_args(std::env::args().skip(1)) {
+        Some(Action::Monitor(interval)) => interval,
+        Some(Action::Update) => return update(),
+        None => {
+            eprintln!("Usage: cgmonitor [-n seconds]  (default 1, minimum 0.1)");
+            eprintln!("       cgmonitor update");
+            return ExitCode::from(2);
+        }
     };
     // Runs before the signal handlers, so Ctrl+C still ends a pending question.
     platform::setup();
@@ -155,8 +184,15 @@ fn main() -> ExitCode {
 mod tests {
     use super::*;
 
-    fn parse(args: &[&str]) -> Option<Duration> {
+    fn action(args: &[&str]) -> Option<Action> {
         parse_args(args.iter().map(|arg| arg.to_string()))
+    }
+
+    fn parse(args: &[&str]) -> Option<Duration> {
+        match action(args)? {
+            Action::Monitor(interval) => Some(interval),
+            Action::Update => None,
+        }
     }
 
     #[test]
@@ -165,6 +201,14 @@ mod tests {
         assert_eq!(parse(&["-n", "0.5"]), Some(Duration::from_millis(500)));
         assert_eq!(parse(&["-n", "0.1"]), Some(Duration::from_millis(100)));
         assert_eq!(parse(&["-n", "10"]), Some(Duration::from_secs(10)));
+    }
+
+    #[test]
+    fn accepts_update_and_upgrade_alone() {
+        assert_eq!(action(&["update"]), Some(Action::Update));
+        assert_eq!(action(&["upgrade"]), Some(Action::Update));
+        assert_eq!(action(&["update", "now"]), None);
+        assert_eq!(action(&["-n", "1", "update"]), None);
     }
 
     #[test]

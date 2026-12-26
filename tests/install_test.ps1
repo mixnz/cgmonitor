@@ -67,6 +67,18 @@ try {
     Check 'installs nothing on a checksum mismatch' (Get-Installed $corrupt) 'none'
     Check 'fails on an unknown version' (Install-Into (Join-Path $work 'absent') 'v9.9.9') '*cannot download*'
     Check 'rejects a malformed version' (Install-Into (Join-Path $work 'bad') '../etc') '*invalid version*'
+
+    # `cgmonitor update` tells the installer which version is running.
+    $current = Join-Path $work 'current'
+    $env:CGMONITOR_CURRENT = '0.5.0'
+    Check 'succeeds when already up to date' (Install-Into $current '') ''
+    Check 'downloads nothing when already up to date' (Get-Installed $current) 'none'
+    $env:CGMONITOR_CURRENT = '0.4.0'
+    Check 'updates an older version' (Install-Into $current '') ''
+    Check 'installed the newer binary' (Get-Installed $current) 'v0.5.0'
+    $userPath = (Get-Item 'HKCU:\Environment').GetValue('Path', '', 'DoNotExpandEnvironmentNames')
+    Check 'an update leaves the user PATH alone' (($userPath -split ';') -contains $current) $false
+    $env:CGMONITOR_CURRENT = ''
 }
 finally {
     Set-ItemProperty -Path 'HKCU:\Environment' -Name 'Path' -Value $savedPath -Type ExpandString

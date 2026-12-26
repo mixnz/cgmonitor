@@ -160,4 +160,13 @@ install_into "$work/home/.local/bin"
 check "does not warn when installing over that copy" \
     "$(grep -c "rm $work/home/.local/bin/cgmonitor" "$work/log")" 0
 
+# `cgmonitor update` tells the installer which version is running.
+CGMONITOR_CURRENT=0.2.0 install_into "$work/current"
+check "succeeds when already up to date" "$?" 0
+check "downloads nothing when already up to date" "$(installed_version "$work/current")" none
+check "says it is up to date" "$(grep -c '^cgmonitor 0.2.0 is already the latest$' "$work/log")" 1
+
+CGMONITOR_CURRENT=0.1.0 install_into "$work/outdated"
+check "updates an older version" "$(installed_version "$work/outdated")" v0.2.0
+
 [ "$failures" -eq 0 ]

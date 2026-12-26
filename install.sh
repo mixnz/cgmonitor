@@ -6,6 +6,7 @@
 #
 # CGMONITOR_INSTALL_DIR overrides the target directory (default /usr/local/bin).
 # sudo is used only to write into a directory the current user cannot write to.
+# CGMONITOR_CURRENT is set by `cgmonitor update`: nothing is done if it is already that version.
 set -eu
 
 REPO_URL="https://github.com/mixnz/cgmonitor"
@@ -39,6 +40,11 @@ main() {
     version=${1:-$(latest_version)}
     version="v${version#v}"
     echo "$version" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || fail "invalid version: $version"
+
+    if [ "v${CGMONITOR_CURRENT:-}" = "$version" ]; then
+        echo "cgmonitor ${version#v} is already the latest"
+        return
+    fi
 
     name="cgmonitor-$version-x86_64-linux"
     install_dir=${CGMONITOR_INSTALL_DIR:-/usr/local/bin}
