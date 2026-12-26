@@ -66,6 +66,7 @@ cgmonitor          # refresh every second
 cgmonitor -n 0.5   # refresh every 0.5 s (minimum 0.1)
 cgmonitor --top    # also list the busiest processes
 cgmonitor --peak   # also show the highest temperature and power since start
+cgmonitor --log run.csv   # also append every sample to a CSV file
 cgmonitor update   # install the latest release over this one
 cgmonitor --help   # all options; --version shows the version
 ```

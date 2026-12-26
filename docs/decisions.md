@@ -21,3 +21,4 @@ Status: active
 - 2026-12-26: `cgmonitor update` runs the published installer instead of downloading in Rust. Reason: no HTTP or archive crates; checksum and `sudo` handling stay in one place. By: owner.
 - 2026-12-26: The process lists are hidden unless `--top` is given, replacing "always shown". By: owner.
 - 2026-12-26: Peak temperature and power behind `--peak`, keeping the default screen small. By: author, following the choice made for `--top`.
+- 2026-12-26: `--log` writes CSV, leaving the non-goal "logging" behind. By: owner.

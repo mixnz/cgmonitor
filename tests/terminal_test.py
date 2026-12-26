@@ -8,11 +8,13 @@ import fcntl
 import os
 import pty
 import re
+import resource
 import select
 import signal
 import struct
 import subprocess
 import sys
+import tempfile
 import termios
 import time
 
@@ -30,9 +32,13 @@ def check(name, passed):
 
 
 class Monitor:
-    def __init__(self, interval="0.2", options=("--top",)):
+    def __init__(self, interval="0.2", options=("--top",), file_limit=None):
         self.pid, self.fd = pty.fork()
         if self.pid == 0:
+            if file_limit:
+                # Writing past the limit then fails like a full disk.
+                signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+                resource.setrlimit(resource.RLIMIT_FSIZE, (file_limit, file_limit))
             os.execv(BINARY, [BINARY, "-n", interval, *options])
         self.seen = ""  # output consumed while waiting
 
@@ -153,6 +159,40 @@ check("Ctrl+C restores cursor and wrapping", SHOW_CURSOR in tail and WRAP_ON in 
 status = app.wait()
 check("Ctrl+C exits cleanly", status is None or os.waitstatus_to_exitcode(status) == 0)
 app.kill()
+
+folder = tempfile.TemporaryDirectory()
+path = os.path.join(folder.name, "log.csv")
+logging = Monitor(options=("--log", path))
+logging.read(1.0)
+os.write(logging.fd, b"\x03")
+logging.wait()
+logging.kill()
+rows = open(path).read().splitlines()
+check("--log writes a header and one row per sample",
+      rows[0].startswith("time,cpu_usage_percent,") and 3 <= len(rows) <= 8)
+check("every row is complete, with a local time and a CPU usage",
+      all(row.count(",") == 8 and re.match(r"\d{4}-\d\d-\d\d \d\d:\d\d:\d\d,\d", row)
+          for row in rows[1:]))
+check("the logged time is the local time",
+      rows[1][:15] in {time.strftime("%Y-%m-%d %H:%M", time.localtime(time.time() - s))[:15]
+                       for s in (0, 30, 60)})
+
+with open(os.path.join(folder.name, "notes.txt"), "w") as notes:
+    notes.write("keep me\n")
+refused = run("--log", notes.name)
+check("refuses to append to another file",
+      refused.returncode == 1 and "not a cgmonitor log" in refused.stderr
+      and open(notes.name).read() == "keep me\n")
+missing = run("--log", os.path.join(folder.name, "no", "such.csv"))
+check("an unusable log path is an error before the screen",
+      missing.returncode == 1 and "Usage" not in missing.stdout and "no/such.csv" in missing.stderr)
+
+full = Monitor(options=("--log", os.path.join(folder.name, "full.csv")), file_limit=300)
+output = full.read(1.5)
+check("a log that cannot be written is reported and the table goes on",
+      "cannot write the log" in output and full.read().count("Usage") > 0)
+full.kill()
+folder.cleanup()
 
 app = Monitor()
 app.read()

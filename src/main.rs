@@ -2,6 +2,7 @@ mod cpu;
 #[cfg(any(windows, test))]
 mod cpu_temp;
 mod gpu;
+mod log;
 mod procs;
 mod term;
 mod ui;
@@ -18,12 +19,15 @@ mod windows;
 #[cfg(windows)]
 use windows as platform;
 
+use std::ffi::OsString;
 use std::io::{self, Write};
+use std::path::PathBuf;
 use std::process::ExitCode;
 use std::sync::mpsc::{Receiver, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
 use gpu::Gpu;
+use log::Log;
 use platform::cpu::CpuSampler;
 use platform::procs::ProcessSampler;
 use platform::term::{Console, events, height, in_background, suspend};
@@ -32,12 +36,13 @@ use term::Event;
 use ui::{Peaks, Reading, Screen};
 
 const USAGE: &str = "\
-Usage: cgmonitor [-n seconds] [--top] [--peak]
+Usage: cgmonitor [-n seconds] [--top] [--peak] [--log file]
        cgmonitor update
 
   -n seconds     refresh interval (default 1, minimum 0.1)
   --top          also list the busiest CPU and GPU processes
   --peak         also show the highest temperature and power since start
+  --log file     also append every sample to a CSV file
   update         install the latest release over this one
   -h, --help     show this help
   -V, --version  show the version
@@ -53,13 +58,15 @@ const WARMUP: Duration = Duration::from_millis(200);
 const RESUME_GRACE: Duration = Duration::from_millis(100);
 
 /// What the table shows and how often.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, PartialEq)]
 struct Options {
     interval: Duration,
     /// Also the process lists.
     top: bool,
     /// Also the highest temperature and power.
     peak: bool,
+    /// CSV file that gets every sample.
+    log: Option<PathBuf>,
 }
 
 #[derive(Debug, PartialEq)]
@@ -72,10 +79,10 @@ enum Action {
 }
 
 /// Parses the arguments after the program name; `None` means invalid.
-fn parse_args(args: impl Iterator<Item = String>) -> Option<Action> {
+fn parse_args(args: impl Iterator<Item = OsString>) -> Option<Action> {
     let mut args = args.peekable();
     // Commands that stand alone.
-    let command = match args.peek().map(String::as_str) {
+    let command = match args.peek().and_then(|arg| arg.to_str()) {
         Some("update" | "upgrade") => Some(Action::Update),
         Some("-h" | "--help") => Some(Action::Help),
         Some("-V" | "--version") => Some(Action::Version),
@@ -89,9 +96,10 @@ fn parse_args(args: impl Iterator<Item = String>) -> Option<Action> {
         interval: DEFAULT_INTERVAL,
         top: false,
         peak: false,
+        log: None,
     };
     while let Some(arg) = args.next() {
-        match arg.as_str() {
+        match arg.to_str()? {
             "--top" => {
                 options.top = true;
                 continue;
@@ -100,10 +108,18 @@ fn parse_args(args: impl Iterator<Item = String>) -> Option<Action> {
                 options.peak = true;
                 continue;
             }
+            "--log" => {
+                // A forgotten name must not create a file called `--top`.
+                let path = args
+                    .next()
+                    .filter(|path| !path.as_encoded_bytes().starts_with(b"-"))?;
+                options.log = Some(path.into());
+                continue;
+            }
             "-n" => {}
             _ => return None,
         }
-        let seconds: f64 = args.next()?.parse().ok()?;
+        let seconds: f64 = args.next()?.to_str()?.parse().ok()?;
         options.interval = Duration::try_from_secs_f64(seconds).ok()?;
         if options.interval < MIN_INTERVAL {
             return None;
@@ -141,7 +157,8 @@ fn to_top(screen: &str) -> String {
 
 /// Redraws until asked to stop or stdout can no longer be written.
 fn run(
-    options: Options,
+    options: &Options,
+    mut log: Option<Log>,
     signals: &Receiver<Event>,
     console: &Console,
     out: &mut impl Write,
@@ -154,6 +171,9 @@ fn run(
     // https://no-color.org: any non-empty value turns colours off.
     let color = std::env::var_os("NO_COLOR").is_none_or(|value| value.is_empty());
     let mut wait = options.interval.min(WARMUP);
+    // The first sample has no CPU usage yet, so it is not logged.
+    let mut first = true;
+    let mut log_failed = false;
     // `ENTER` draws a new table where the cursor is; moving up redraws it in place.
     let mut prefix = term::ENTER.to_string();
     loop {
@@ -163,8 +183,18 @@ fn run(
             lists: processes.as_mut().map(|sampler| sampler.sample(&gpu)),
         };
         peaks.update(sample.cpu, sample.gpu);
+        if let Some(log) = log.as_mut().filter(|_| !first) {
+            let time = platform::local_time();
+            log_failed = log.write(&time, sample.cpu, sample.gpu).is_err();
+        }
+        first = false;
+        let hint = if log_failed {
+            Some("cannot write the log, still trying")
+        } else {
+            cpu.hint()
+        };
         let shown = options.peak.then_some(&peaks);
-        let mut screen = draw(&sample, shown, cpu.hint(), color);
+        let mut screen = draw(&sample, shown, hint, color);
         if in_background() {
             prefix = term::ENTER.to_string();
         } else {
@@ -178,7 +208,7 @@ fn run(
         let event = loop {
             match signals.recv_timeout(wait.saturating_sub(started.elapsed())) {
                 Ok(Event::Resize) if !in_background() => {
-                    screen = draw(&sample, shown, cpu.hint(), color);
+                    screen = draw(&sample, shown, hint, color);
                     write!(out, "{}{}{screen}", term::CLEAR, term::ENTER)?;
                     out.flush()?;
                     prefix = to_top(&screen);
@@ -229,7 +259,7 @@ fn update() -> ExitCode {
 
 fn main() -> ExitCode {
     update::clean_up();
-    let options = match parse_args(std::env::args().skip(1)) {
+    let options = match parse_args(std::env::args_os().skip(1)) {
         Some(Action::Monitor(options)) => options,
         Some(Action::Update) => return update(),
         // `print!` would panic if the reader is gone, as in `cgmonitor --help | head -1`.
@@ -240,6 +270,15 @@ fn main() -> ExitCode {
         None => {
             eprint!("{USAGE}");
             return ExitCode::from(2);
+        }
+    };
+    // Opened before anything is drawn, so a wrong path is reported plainly.
+    let log = match options.log.as_deref().map(Log::open).transpose() {
+        Ok(log) => log,
+        Err(error) => {
+            let path = options.log.unwrap_or_default();
+            eprintln!("cgmonitor: cannot log to {}: {error}", path.display());
+            return ExitCode::FAILURE;
         }
     };
     // Runs before the signal handlers, so Ctrl+C still ends a pending question.
@@ -254,7 +293,7 @@ fn main() -> ExitCode {
     let console = Console::new();
     let mut out = io::stdout().lock();
     // A write error means the terminal or pipe is gone: exit quietly.
-    let _ = run(options, &signals, &console, &mut out);
+    let _ = run(&options, log, &signals, &console, &mut out);
     let _ = write!(out, "{}", term::LEAVE);
     let _ = out.flush();
     ExitCode::SUCCESS
@@ -265,13 +304,25 @@ mod tests {
     use super::*;
 
     fn action(args: &[&str]) -> Option<Action> {
-        parse_args(args.iter().map(|arg| arg.to_string()))
+        parse_args(args.iter().map(OsString::from))
     }
 
     fn parse(args: &[&str]) -> Option<Duration> {
         match action(args)? {
             Action::Monitor(options) => Some(options.interval),
             _ => None,
+        }
+    }
+
+    #[test]
+    fn log_takes_a_file_name() {
+        let log = |args: &[&str]| match action(args) {
+            Some(Action::Monitor(options)) => options.log,
+            _ => None,
+        };
+        assert_eq!(log(&["--log", "a.csv", "--top"]), Some("a.csv".into()));
+        for args in [&["--log"][..], &["--log", "--top"], &["--log", "-n"]] {
+            assert_eq!(action(args), None, "{args:?}");
         }
     }
 
@@ -293,6 +344,7 @@ mod tests {
                 interval: Duration::from_secs(seconds),
                 top,
                 peak: false,
+                log: None,
             }))
         };
         assert_eq!(action(&[]), monitor(1, false));
@@ -331,7 +383,15 @@ mod tests {
 
     #[test]
     fn help_names_every_argument() {
-        for word in ["-n", "--top", "--peak", "update", "--help", "--version"] {
+        for word in [
+            "-n",
+            "--top",
+            "--peak",
+            "--log",
+            "update",
+            "--help",
+            "--version",
+        ] {
             assert!(USAGE.contains(word), "{word}");
         }
     }

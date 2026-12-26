@@ -5,6 +5,7 @@ Status: implemented (M1)
 ## Rules
 - `-n <seconds>`: default 1, decimals allowed, minimum 0.1.
 - `--top` adds the process lists (`procs.md`); without it no process is read.
+- `--log <file>` appends every sample to a CSV file (`log.md`).
 - `--peak` adds the highest temperature and power since the start (`ui.md`).
 - `-h`/`--help` and `-V`/`--version` alone print to stdout and exit 0; invalid arguments print the same usage to stderr.
 - `update` or `upgrade` alone updates the program (`update.md`).
@@ -18,7 +19,7 @@ Status: implemented (M1)
 - A failed write to stdout (closed terminal or pipe) ends the loop without panicking.
 
 ## Interface
-- `parse_args(args: impl Iterator<Item = String>) -> Option<Action>`: `Monitor(Options { interval, top, peak })`, `Update`, `Help` or `Version` (program name excluded).
+- `parse_args(args: impl Iterator<Item = String>) -> Option<Action>`: `Monitor(Options { interval, top, peak, log })`, `Update`, `Help` or `Version` (program name excluded).
 
 ## Required tests
 - No arguments gives 1 s; `-n 0.5` gives 500 ms.

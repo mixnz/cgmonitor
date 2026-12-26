@@ -14,4 +14,5 @@ Data flow: `cpu.rs` (with `mem.rs`) and `gpu.rs` produce samples, `main.rs` driv
 - `gpu.md` - NVIDIA GPU usage and temperature
 - `procs.md` - top CPU and GPU processes
 - `update.md` - `cgmonitor update`
+- `log.md` - `--log` CSV file
 - `ui.md` - screen layout and terminal control (`ui.rs`, `term.rs`)
