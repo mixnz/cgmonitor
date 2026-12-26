@@ -41,6 +41,8 @@ Usage: cgmonitor [-n seconds] [--top] [--peak]
   update         install the latest release over this one
   -h, --help     show this help
   -V, --version  show the version
+
+Temperatures turn yellow from 75 °C and red from 85 °C; set NO_COLOR to stop that.
 ";
 
 const DEFAULT_INTERVAL: Duration = Duration::from_secs(1);
@@ -118,7 +120,7 @@ struct Sample {
 }
 
 /// The screen for one sample, fitted to the window as it is now.
-fn draw(sample: &Sample, peaks: Option<&Peaks>, hint: Option<&str>) -> String {
+fn draw(sample: &Sample, peaks: Option<&Peaks>, hint: Option<&str>, color: bool) -> String {
     let extra = peaks.map_or(0, |_| Peaks::LINES) + usize::from(hint.is_some());
     let lists = sample.lists.as_ref();
     ui::render(&Screen {
@@ -128,6 +130,7 @@ fn draw(sample: &Sample, peaks: Option<&Peaks>, hint: Option<&str>) -> String {
         lists,
         length: lists.map_or(0, |_| procs::list_length(height(), extra)),
         hint,
+        color,
     })
 }
 
@@ -148,6 +151,8 @@ fn run(
     // Without `--top` no process is ever read.
     let mut processes = options.top.then(ProcessSampler::new);
     let mut peaks = Peaks::default();
+    // https://no-color.org: any non-empty value turns colours off.
+    let color = std::env::var_os("NO_COLOR").is_none_or(|value| value.is_empty());
     let mut wait = options.interval.min(WARMUP);
     // `ENTER` draws a new table where the cursor is; moving up redraws it in place.
     let mut prefix = term::ENTER.to_string();
@@ -159,7 +164,7 @@ fn run(
         };
         peaks.update(sample.cpu, sample.gpu);
         let shown = options.peak.then_some(&peaks);
-        let mut screen = draw(&sample, shown, cpu.hint());
+        let mut screen = draw(&sample, shown, cpu.hint(), color);
         if in_background() {
             prefix = term::ENTER.to_string();
         } else {
@@ -173,7 +178,7 @@ fn run(
         let event = loop {
             match signals.recv_timeout(wait.saturating_sub(started.elapsed())) {
                 Ok(Event::Resize) if !in_background() => {
-                    screen = draw(&sample, shown, cpu.hint());
+                    screen = draw(&sample, shown, cpu.hint(), color);
                     write!(out, "{}{}{screen}", term::CLEAR, term::ENTER)?;
                     out.flush()?;
                     prefix = to_top(&screen);

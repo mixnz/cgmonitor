@@ -14,6 +14,7 @@ GPU     5 %   41 °C    0.4 /  8.0 GiB     N/A
 - While running: cursor hidden, line wrapping off (narrow terminals cut rows), keyboard echo off, Ctrl+S flow control off (it would freeze the screen).
 - All three are restored on exit and suspend (`term.rs`); typed input is discarded.
 - Missing values show `N/A`, keeping columns aligned.
+- Temperatures, peaks included, are yellow from 75 °C and red from 85 °C as displayed; `NO_COLOR` (non-empty) turns that off.
 
 ## Interface
 - `Reading { usage, temp, power: Option<f32>, memory: Option<Memory> }`: one row of values; `Memory { used, total }` in bytes.

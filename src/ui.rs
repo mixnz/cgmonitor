@@ -2,6 +2,10 @@
 
 use crate::procs::{Lists, Row};
 
+/// Temperatures from which a value turns yellow, then red, in degrees Celsius.
+const WARM: f32 = 75.0;
+const HOT: f32 = 85.0;
+
 /// Used and total memory in bytes.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Memory {
@@ -58,6 +62,8 @@ pub struct Screen<'a> {
     /// Rows of each process list; 0 hides the lists.
     pub length: usize,
     pub hint: Option<&'a str>,
+    /// Colour warm and hot temperatures.
+    pub color: bool,
 }
 
 /// The table, the peaks, the process lists and the hint line, as far as each is wanted;
@@ -70,17 +76,18 @@ pub fn render(view: &Screen) -> String {
         lists,
         length,
         hint,
+        color,
     } = view;
     let mut screen = format!(
         "      Usage    Temp{:>18}{:>8}\x1b[K\n{}{}",
         "Memory",
         "Power",
-        row("CPU", cpu),
-        row("GPU", gpu)
+        row("CPU", cpu, color),
+        row("GPU", gpu, color)
     );
     if let Some(peaks) = peaks {
-        screen.push_str(&peak_row("CPU", peaks.cpu));
-        screen.push_str(&peak_row("GPU", peaks.gpu));
+        screen.push_str(&peak_row("CPU", peaks.cpu, color));
+        screen.push_str(&peak_row("GPU", peaks.gpu, color));
     }
     if let Some(lists) = lists.filter(|_| length > 0) {
         list(
@@ -149,21 +156,33 @@ fn size_cell(bytes: Option<u64>) -> String {
 }
 
 /// Temperature and power under the same columns as the table.
-fn peak_row(name: &str, peak: Reading) -> String {
+fn peak_row(name: &str, peak: Reading, color: bool) -> String {
     format!(
-        "Peak {name}{:>3}{:>8}{:>18}{:>8}\x1b[K\n",
+        "Peak {name}{:>3}{}{:>18}{:>8}\x1b[K\n",
         "",
-        cell(peak.temp, "°C"),
+        temp_cell(peak.temp, color),
         "",
         cell(peak.power, "W")
     )
 }
 
-fn row(name: &str, reading: Reading) -> String {
+/// The temperature column, already padded, so escape codes do not shift anything.
+fn temp_cell(temp: Option<f32>, color: bool) -> String {
+    let text = format!("{:>8}", cell(temp, "°C"));
+    // Judged by the rounded number, which is what the screen shows.
+    let code = match temp.map(f32::round) {
+        Some(degrees) if color && degrees >= HOT => "31",
+        Some(degrees) if color && degrees >= WARM => "33",
+        _ => return text,
+    };
+    format!("\x1b[{code}m{text}\x1b[0m")
+}
+
+fn row(name: &str, reading: Reading, color: bool) -> String {
     format!(
-        "{name}{:>8}{:>8}{:>18}{:>8}\x1b[K\n",
+        "{name}{:>8}{}{:>18}{:>8}\x1b[K\n",
         cell(reading.usage, "%"),
-        cell(reading.temp, "°C"),
+        temp_cell(reading.temp, color),
         memory_cell(reading.memory),
         cell(reading.power, "W")
     )
@@ -214,6 +233,47 @@ mod tests {
             power,
             ..Reading::default()
         }
+    }
+
+    #[test]
+    fn hot_temperatures_are_coloured_without_moving_columns() {
+        let peaks = Peaks {
+            cpu: heat(Some(74.4), None),
+            gpu: heat(Some(90.0), None),
+        };
+        let mut view = Screen {
+            cpu: heat(Some(74.6), None),
+            gpu: heat(Some(85.0), None),
+            peaks: Some(&peaks),
+            ..Screen::default()
+        };
+        let plain = render(&view);
+        assert!(!plain.contains("\x1b[3"), "{plain:?}");
+        view.color = true;
+        let coloured = render(&view);
+        let lines: Vec<&str> = coloured.lines().collect();
+        // Coloured by the number shown: 74.6 reads 75, 74.4 reads 74.
+        assert!(
+            lines[1].contains("\x1b[33m   75 °C\x1b[0m"),
+            "{:?}",
+            lines[1]
+        );
+        assert!(
+            lines[2].contains("\x1b[31m   85 °C\x1b[0m"),
+            "{:?}",
+            lines[2]
+        );
+        assert!(!lines[3].contains("\x1b[3"), "{:?}", lines[3]);
+        assert!(
+            lines[4].contains("\x1b[31m   90 °C\x1b[0m"),
+            "{:?}",
+            lines[4]
+        );
+        let stripped = coloured
+            .replace("\x1b[33m", "")
+            .replace("\x1b[31m", "")
+            .replace("\x1b[0m", "");
+        assert_eq!(stripped, plain);
     }
 
     #[test]

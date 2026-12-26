@@ -70,7 +70,7 @@ cgmonitor update   # install the latest release over this one
 cgmonitor --help   # all options; --version shows the version
 ```
 
-Stop with Ctrl+C. While it runs, `Ctrl+S` (Linux) and mouse selection (classic Windows console) are turned off, so they cannot freeze the screen. On Linux no root is needed, except for CPU power.
+Temperatures turn yellow from 75 °C and red from 85 °C (`NO_COLOR=1` turns colors off). Stop with Ctrl+C. While it runs, `Ctrl+S` (Linux) and mouse selection (classic Windows console) are turned off, so they cannot freeze the screen. On Linux no root is needed, except for CPU power.
 
 ## CPU power on Linux
 
