@@ -1,4 +1,4 @@
-Status: implemented (M6); Windows part not yet run on real hardware
+Status: implemented (M6); checked on real hardware
 
 # Process lists
 

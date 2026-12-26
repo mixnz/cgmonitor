@@ -1,4 +1,4 @@
-Status: M6 done, not released; latest release v0.5.1
+Status: M6 done, released as v0.6.0
 
 # Overview
 
