@@ -1,4 +1,4 @@
-Status: M6 done, released as v0.6.0
+Status: M6 done; update command added, released as v0.7.0
 
 # Overview
 
