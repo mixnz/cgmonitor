@@ -4,6 +4,8 @@
 pub const ENTER: &str = "\x1b[?25l\x1b[?7l";
 /// Clears the screen: after a resize the old table may have been re-wrapped.
 pub const CLEAR: &str = "\x1b[H\x1b[2J";
+/// Erases whatever a taller screen left under the new one.
+pub const CLEAR_BELOW: &str = "\x1b[J";
 /// Undoes `ENTER`.
 pub const LEAVE: &str = "\x1b[?7h\x1b[?25h";
 

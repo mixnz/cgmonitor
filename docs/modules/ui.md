@@ -17,8 +17,9 @@ GPU     5 %   41 °C    0.4 /  8.0 GiB     N/A
 
 ## Interface
 - `Reading { usage, temp, power: Option<f32>, memory: Option<Memory> }`: one row of values; `Memory { used, total }` in bytes.
-- `render(cpu, gpu: Reading, hint: Option<&str>) -> String`: three lines plus the hint, each ending in clear-to-end-of-line.
+- `render(cpu, gpu: Reading, lists, length, hint) -> String`: the table, the process lists (`procs.md`) and the hint, each line ending in clear-to-end-of-line.
+- A redraw also clears below, so a screen that got shorter leaves nothing behind.
 
 ## Required tests
-- `python3 tests/terminal_test.py` (needs a release build, run by CI): echo, Ctrl+S, wrapping, Ctrl+Z, resume, Ctrl+C, Ctrl+\.
+- `python3 tests/terminal_test.py` (needs a release build, run by CI): echo, Ctrl+S, wrapping, Ctrl+Z, resume, Ctrl+C, Ctrl+\, process lists and their length.
 - Rendering with all values, and with `None` values, keeps the columns aligned.

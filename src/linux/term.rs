@@ -46,6 +46,14 @@ pub fn in_background() -> bool {
     owned_by_others(libc::STDOUT_FILENO)
 }
 
+/// Lines in the terminal; `None` when stdout is not one.
+pub fn height() -> Option<u16> {
+    // SAFETY: `winsize` is plain data, filled in by the call.
+    let mut size: libc::winsize = unsafe { std::mem::zeroed() };
+    let ok = unsafe { libc::ioctl(libc::STDOUT_FILENO, libc::TIOCGWINSZ, &mut size) } == 0;
+    ok.then_some(size.ws_row)
+}
+
 /// Terminal mode of stdin (keyboard echo, flow control), restored on drop.
 pub struct Console {
     original: Option<libc::termios>,

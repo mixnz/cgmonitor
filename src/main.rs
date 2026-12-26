@@ -2,8 +2,11 @@ mod cpu;
 #[cfg(any(windows, test))]
 mod cpu_temp;
 mod gpu;
+mod procs;
 mod term;
 mod ui;
+#[cfg(any(windows, test))]
+mod win_procs;
 
 #[cfg(unix)]
 mod linux;
@@ -21,8 +24,11 @@ use std::time::{Duration, Instant};
 
 use gpu::Gpu;
 use platform::cpu::CpuSampler;
-use platform::term::{Console, events, in_background, suspend};
+use platform::procs::ProcessSampler;
+use platform::term::{Console, events, height, in_background, suspend};
+use procs::Lists;
 use term::Event;
+use ui::Reading;
 
 const DEFAULT_INTERVAL: Duration = Duration::from_secs(1);
 const MIN_INTERVAL: Duration = Duration::from_millis(100);
@@ -47,6 +53,12 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Option<Duration> {
     Some(interval)
 }
 
+/// The screen for one sample, fitted to the window as it is now.
+fn draw(cpu: Reading, gpu: Reading, lists: &Lists, hint: Option<&str>) -> String {
+    let length = procs::list_length(height(), hint.is_some());
+    ui::render(cpu, gpu, lists, length, hint)
+}
+
 /// Moves back to the first line of a screen that was just drawn.
 fn to_top(screen: &str) -> String {
     format!("\x1b[{}A\r", screen.lines().count())
@@ -61,16 +73,19 @@ fn run(
 ) -> io::Result<()> {
     let mut cpu = CpuSampler::new();
     let gpu = Gpu::new();
+    let mut processes = ProcessSampler::new();
     let mut wait = interval.min(WARMUP);
     // `ENTER` draws a new table where the cursor is; moving up redraws it in place.
     let mut prefix = term::ENTER.to_string();
     loop {
-        let screen = ui::render(cpu.sample(), gpu.sample(), cpu.hint());
+        let readings = (cpu.sample(), gpu.sample());
+        let lists = processes.sample(&gpu);
+        let mut screen = draw(readings.0, readings.1, &lists, cpu.hint());
         if in_background() {
             prefix = term::ENTER.to_string();
         } else {
             console.quiet();
-            write!(out, "{prefix}{screen}")?;
+            write!(out, "{prefix}{screen}{}", term::CLEAR_BELOW)?;
             out.flush()?;
             prefix = to_top(&screen);
         }
@@ -79,6 +94,7 @@ fn run(
         let event = loop {
             match signals.recv_timeout(wait.saturating_sub(started.elapsed())) {
                 Ok(Event::Resize) if !in_background() => {
+                    screen = draw(readings.0, readings.1, &lists, cpu.hint());
                     write!(out, "{}{}{screen}", term::CLEAR, term::ENTER)?;
                     out.flush()?;
                     prefix = to_top(&screen);

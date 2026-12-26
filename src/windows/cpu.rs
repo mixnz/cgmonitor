@@ -14,7 +14,7 @@ fn ticks(time: FILETIME) -> u64 {
     (u64::from(time.dwHighDateTime) << 32) | u64::from(time.dwLowDateTime)
 }
 
-fn read_times() -> Option<CpuTimes> {
+pub(super) fn read_times() -> Option<CpuTimes> {
     let zero = FILETIME {
         dwLowDateTime: 0,
         dwHighDateTime: 0,

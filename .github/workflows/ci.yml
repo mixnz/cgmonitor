@@ -47,6 +47,7 @@ jobs:
           $screen = Get-Content screen.txt -Raw -Encoding UTF8
           Write-Host $screen
           if ($screen -notmatch 'CPU\s+\d+ %') { throw "no CPU usage on screen" }
+          if ($screen -notmatch '\d+\.\d %\s+\d') { throw "no process list on screen" }
           if ($screen -notmatch '\d+\.\d / +\d+\.\d GiB') { throw "no memory on screen" }
       - uses: actions/upload-artifact@v7
         with:

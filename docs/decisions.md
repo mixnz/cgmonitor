@@ -16,3 +16,5 @@ Status: active
 - 2026-12-25: Power column: GPU through NVML, CPU through RAPL only when readable; the app never asks for root; no estimated values. By: owner.
 - 2026-12-25: Windows version: direct API through `windows-sys`; CPU temperature stays `N/A` instead of requiring a driver. By: owner.
 - 2026-12-25: Windows CPU temperature through PawnIO, after a spike matched another monitoring tool. The module is embedded; the driver is downloaded only after consent; the app never elevates itself. By: owner.
+- 2026-12-26: Top 5 lists by CPU and by GPU, one row per process, always shown, shrinking with the window. By: owner.
+- 2026-12-26: Windows per-process GPU data from the `GPU Engine` and `GPU Process Memory` counters (`Local Usage`), filtered to NVIDIA adapters through DXGI. Reason: NVML gives no memory there; `Dedicated Usage` was wrong on real hardware. By: author, design approved by owner.

@@ -8,6 +8,7 @@ mod temp;
 use windows_sys::Win32::System::SystemInformation::GetSystemDirectoryW;
 
 pub mod cpu;
+pub mod procs;
 pub mod term;
 
 pub use setup::offer_driver as setup;

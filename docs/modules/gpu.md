@@ -12,6 +12,7 @@ Status: implemented (M1)
 - No library, driver or device: both values are `None`. A failed read affects only that value.
 
 ## Interface
+- `Gpu::processes()` (Linux): see `procs.md`.
 - `Gpu::new()`, `Gpu::from_library(name: &str)`, `Gpu::sample(&self) -> Reading`.
 
 ## Required tests

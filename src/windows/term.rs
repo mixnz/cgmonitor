@@ -52,6 +52,14 @@ fn window_size() -> Option<(i16, i16)> {
     }
 }
 
+/// Lines in the visible window; `None` when stdout is not a console.
+pub fn height() -> Option<u16> {
+    let (_, last_row) = window_size()?;
+    u16::try_from(last_row)
+        .ok()
+        .map(|row| row.saturating_add(1))
+}
+
 /// Windows has no job control.
 pub fn suspend() {}
 

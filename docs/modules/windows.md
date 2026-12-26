@@ -10,6 +10,7 @@ Same screen as Linux. Shared code: `cpu.rs` (arithmetic), `gpu.rs`, `ui.rs`, `te
 - `setup.rs`: when elevated, Intel and no driver, asks `[y/N]` once per start (only on a real console), downloads the pinned installer into Program Files, checks SHA-256, runs it.
 - `power.rs`: PDH counter `\Energy Meter(RAPL_Package0_PKG)\Power` (milliwatts, no admin); absent or 0 gives `N/A`.
 - `mem.rs`: `GlobalMemoryStatusEx`, used = total - available.
+- Process lists: see `procs.md`.
 - GPU: NVML from `%SystemRoot%\System32\nvml.dll` (full path, no DLL planting).
 
 ## Console (`term.rs`)

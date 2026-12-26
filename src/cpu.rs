@@ -15,6 +15,11 @@ impl CpuTimes {
     pub fn new(total: u64, idle: u64) -> Self {
         Self { total, idle }
     }
+
+    /// Time of all cores, busy and idle.
+    pub fn total(&self) -> u64 {
+        self.total
+    }
 }
 
 /// Busy share between two samples, in percent.

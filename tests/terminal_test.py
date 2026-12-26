@@ -7,6 +7,7 @@ Usage: python3 tests/terminal_test.py [path/to/cgmonitor]
 import fcntl
 import os
 import pty
+import re
 import select
 import signal
 import struct
@@ -17,7 +18,7 @@ import time
 BINARY = os.path.abspath(sys.argv[1] if len(sys.argv) > 1 else "target/release/cgmonitor")
 HIDE_CURSOR, SHOW_CURSOR = "\x1b[?25l", "\x1b[?25h"
 WRAP_OFF, WRAP_ON = "\x1b[?7l", "\x1b[?7h"
-CURSOR_UP = "\x1b[3A"
+CURSOR_UP = re.compile(r"\x1b\[\d+A")
 failures = 0
 
 
@@ -82,12 +83,26 @@ app.read(0.2)
 check("Ctrl+S does not freeze the screen", app.read().count("Usage") > 0)
 check("flow control is off while running", not app.flow_control())
 
+check("lists the CPU and GPU processes", "Top CPU" in start and "Top GPU" in start)
+
 # A long interval shows that a resize redraws at once, without waiting for the next sample.
 slow = Monitor(interval="30")
 slow.read(1.0)
 fcntl.ioctl(slow.fd, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 25, 0, 0))
 resized = slow.read(0.5)
 check("resize clears the screen and redraws", "\x1b[2J" in resized and "Usage" in resized)
+
+
+def redrawn_lines(rows):
+    """Lines of the frame drawn right after resizing to `rows`."""
+    fcntl.ioctl(slow.fd, termios.TIOCSWINSZ, struct.pack("HHHH", rows, 80, 0, 0))
+    return slow.read(0.5).split("\x1b[2J")[-1].count("\n")
+
+
+# 3 table lines, then 2 blocks of a blank line, a header and the rows.
+check("a tall window shows 5 processes per list", redrawn_lines(40) == 17)
+check("a short window shortens both lists", redrawn_lines(12) == 11)
+check("a very short window drops the lists", redrawn_lines(6) == 3)
 slow.kill()
 
 os.write(app.fd, b"\x1a")  # Ctrl+Z
@@ -102,7 +117,7 @@ resumed = app.read()
 check("resume hides the cursor again", HIDE_CURSOR in resumed and WRAP_OFF in resumed)
 check("resume disables echo again", not app.echo_enabled())
 first_frame = resumed.split("Usage")[0]
-check("resume draws below the shell output", CURSOR_UP not in first_frame)
+check("resume draws below the shell output", not CURSOR_UP.search(first_frame))
 
 os.write(app.fd, b"\x03")  # Ctrl+C
 tail = app.read(0.4)

@@ -1,11 +1,19 @@
 # cgmonitor
 
-Lightweight terminal monitor for CPU and NVIDIA GPU usage, temperature, memory and power.
+Lightweight terminal monitor for CPU and NVIDIA GPU usage, temperature, memory and power, with the busiest processes.
 
 ```
       Usage    Temp            Memory   Power
 CPU    23 %   45 °C    6.4 / 32.0 GiB    15 W
 GPU    87 %   68 °C    5.1 /  8.0 GiB     N/A
+
+    PID  Top CPU                CPU       RAM
+   4242  python              12.4 %   4.1 GiB
+   ...
+
+    PID  Top GPU                GPU      VRAM
+   4242  python              86.0 %   4.8 GiB
+   ...
 ```
 
 ## Install on Linux
@@ -79,6 +87,7 @@ Precise power readings can leak information about what other programs are comput
 
 ## Limits
 
+- The process lists show up to 5 rows each; a short window shows fewer. CPU % is a share of the whole machine.
 - CPU temperature covers Intel only: the `coretemp` driver on Linux, PawnIO on Windows. CPU power needs RAPL (first package only). Otherwise they show `N/A`.
 - GPU values need the NVIDIA driver and cover the first GPU only. GPU power shows `N/A` on GPUs without a readable sensor, which includes many laptops.
 - A full row is 45 columns; narrower terminals cut it off.
