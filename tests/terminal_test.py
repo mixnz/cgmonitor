@@ -11,6 +11,7 @@ import re
 import select
 import signal
 import struct
+import subprocess
 import sys
 import termios
 import time
@@ -68,6 +69,18 @@ class Monitor:
             pass
         os.close(self.fd)
 
+
+def run(*args):
+    return subprocess.run([BINARY, *args], capture_output=True, text=True, timeout=5)
+
+
+version = run("--version")
+check("--version prints the name and version",
+      version.returncode == 0 and re.fullmatch(r"cgmonitor \d+\.\d+\.\d+\n", version.stdout))
+usage = run("--help")
+check("--help prints the usage", usage.returncode == 0 and "--top" in usage.stdout)
+wrong = run("--nope")
+check("an unknown argument is an error", wrong.returncode == 2 and "Usage" in wrong.stderr)
 
 app = Monitor()
 start = app.read()

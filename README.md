@@ -66,6 +66,7 @@ cgmonitor          # refresh every second
 cgmonitor -n 0.5   # refresh every 0.5 s (minimum 0.1)
 cgmonitor --top    # also list the busiest processes
 cgmonitor update   # install the latest release over this one
+cgmonitor --help   # all options; --version shows the version
 ```
 
 Stop with Ctrl+C. While it runs, `Ctrl+S` (Linux) and mouse selection (classic Windows console) are turned off, so they cannot freeze the screen. On Linux no root is needed, except for CPU power.

@@ -31,6 +31,17 @@ use procs::Lists;
 use term::Event;
 use ui::Reading;
 
+const USAGE: &str = "\
+Usage: cgmonitor [-n seconds] [--top]
+       cgmonitor update
+
+  -n seconds     refresh interval (default 1, minimum 0.1)
+  --top          also list the busiest CPU and GPU processes
+  update         install the latest release over this one
+  -h, --help     show this help
+  -V, --version  show the version
+";
+
 const DEFAULT_INTERVAL: Duration = Duration::from_secs(1);
 const MIN_INTERVAL: Duration = Duration::from_millis(100);
 /// Upper bound of the first wait, so CPU usage appears quickly.
@@ -46,14 +57,23 @@ enum Action {
         top: bool,
     },
     Update,
+    Help,
+    Version,
 }
 
 /// Parses the arguments after the program name; `None` means invalid.
 fn parse_args(args: impl Iterator<Item = String>) -> Option<Action> {
     let mut args = args.peekable();
-    if matches!(args.peek().map(String::as_str), Some("update" | "upgrade")) {
+    // Commands that stand alone.
+    let command = match args.peek().map(String::as_str) {
+        Some("update" | "upgrade") => Some(Action::Update),
+        Some("-h" | "--help") => Some(Action::Help),
+        Some("-V" | "--version") => Some(Action::Version),
+        _ => None,
+    };
+    if command.is_some() {
         args.next();
-        return args.next().is_none().then_some(Action::Update);
+        return command.filter(|_| args.next().is_none());
     }
     let mut interval = DEFAULT_INTERVAL;
     let mut top = false;
@@ -156,6 +176,11 @@ fn run(
     }
 }
 
+fn print(text: &str) -> ExitCode {
+    let _ = io::stdout().write_all(text.as_bytes());
+    ExitCode::SUCCESS
+}
+
 fn update() -> ExitCode {
     match update::update() {
         Ok(()) => ExitCode::SUCCESS,
@@ -171,9 +196,13 @@ fn main() -> ExitCode {
     let (interval, top) = match parse_args(std::env::args().skip(1)) {
         Some(Action::Monitor { interval, top }) => (interval, top),
         Some(Action::Update) => return update(),
+        // `print!` would panic if the reader is gone, as in `cgmonitor --help | head -1`.
+        Some(Action::Help) => return print(USAGE),
+        Some(Action::Version) => {
+            return print(concat!("cgmonitor ", env!("CARGO_PKG_VERSION"), "\n"));
+        }
         None => {
-            eprintln!("Usage: cgmonitor [-n seconds] [--top]  (default 1, minimum 0.1)");
-            eprintln!("       cgmonitor update");
+            eprint!("{USAGE}");
             return ExitCode::from(2);
         }
     };
@@ -206,7 +235,7 @@ mod tests {
     fn parse(args: &[&str]) -> Option<Duration> {
         match action(args)? {
             Action::Monitor { interval, .. } => Some(interval),
-            Action::Update => None,
+            _ => None,
         }
     }
 
@@ -238,6 +267,25 @@ mod tests {
         assert_eq!(action(&["upgrade"]), Some(Action::Update));
         assert_eq!(action(&["update", "now"]), None);
         assert_eq!(action(&["-n", "1", "update"]), None);
+    }
+
+    #[test]
+    fn accepts_help_and_version_alone() {
+        for flag in ["--help", "-h"] {
+            assert_eq!(action(&[flag]), Some(Action::Help), "{flag}");
+        }
+        for flag in ["--version", "-V"] {
+            assert_eq!(action(&[flag]), Some(Action::Version), "{flag}");
+        }
+        assert_eq!(action(&["--version", "--top"]), None);
+        assert_eq!(action(&["--top", "--help"]), None);
+    }
+
+    #[test]
+    fn help_names_every_argument() {
+        for word in ["-n", "--top", "update", "--help", "--version"] {
+            assert!(USAGE.contains(word), "{word}");
+        }
     }
 
     #[test]
