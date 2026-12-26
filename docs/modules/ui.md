@@ -17,7 +17,12 @@ GPU     5 %   41 °C    0.4 /  8.0 GiB     N/A
 
 ## Interface
 - `Reading { usage, temp, power: Option<f32>, memory: Option<Memory> }`: one row of values; `Memory { used, total }` in bytes.
-- `render(cpu, gpu: Reading, lists, length, hint) -> String`: the table, the process lists (`procs.md`) and the hint, each line ending in clear-to-end-of-line.
+- `render(&Screen) -> String`: the table, the peaks, the process lists (`procs.md`) and the hint, each line ending in clear-to-end-of-line.
+- `Peaks::update(cpu, gpu)` keeps the highest temperature and power; with `--peak` they are two lines under the table, in the same columns:
+```
+Peak CPU      72 °C                      48 W
+Peak GPU      83 °C                     175 W
+```
 - A redraw also clears below, so a screen that got shorter leaves nothing behind.
 
 ## Required tests

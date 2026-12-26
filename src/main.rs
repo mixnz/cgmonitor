@@ -29,14 +29,15 @@ use platform::procs::ProcessSampler;
 use platform::term::{Console, events, height, in_background, suspend};
 use procs::Lists;
 use term::Event;
-use ui::Reading;
+use ui::{Peaks, Reading, Screen};
 
 const USAGE: &str = "\
-Usage: cgmonitor [-n seconds] [--top]
+Usage: cgmonitor [-n seconds] [--top] [--peak]
        cgmonitor update
 
   -n seconds     refresh interval (default 1, minimum 0.1)
   --top          also list the busiest CPU and GPU processes
+  --peak         also show the highest temperature and power since start
   update         install the latest release over this one
   -h, --help     show this help
   -V, --version  show the version
@@ -49,13 +50,20 @@ const WARMUP: Duration = Duration::from_millis(200);
 /// How long to wait for the `SIGCONT` that follows a suspension.
 const RESUME_GRACE: Duration = Duration::from_millis(100);
 
+/// What the table shows and how often.
+#[derive(Debug, Clone, Copy, PartialEq)]
+struct Options {
+    interval: Duration,
+    /// Also the process lists.
+    top: bool,
+    /// Also the highest temperature and power.
+    peak: bool,
+}
+
 #[derive(Debug, PartialEq)]
 enum Action {
-    /// Show the table, refreshed at this interval, with the process lists if `top`.
-    Monitor {
-        interval: Duration,
-        top: bool,
-    },
+    /// Show the table.
+    Monitor(Options),
     Update,
     Help,
     Version,
@@ -75,34 +83,52 @@ fn parse_args(args: impl Iterator<Item = String>) -> Option<Action> {
         args.next();
         return command.filter(|_| args.next().is_none());
     }
-    let mut interval = DEFAULT_INTERVAL;
-    let mut top = false;
+    let mut options = Options {
+        interval: DEFAULT_INTERVAL,
+        top: false,
+        peak: false,
+    };
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--top" => {
-                top = true;
+                options.top = true;
+                continue;
+            }
+            "--peak" => {
+                options.peak = true;
                 continue;
             }
             "-n" => {}
             _ => return None,
         }
         let seconds: f64 = args.next()?.parse().ok()?;
-        interval = Duration::try_from_secs_f64(seconds).ok()?;
-        if interval < MIN_INTERVAL {
+        options.interval = Duration::try_from_secs_f64(seconds).ok()?;
+        if options.interval < MIN_INTERVAL {
             return None;
         }
     }
-    Some(Action::Monitor { interval, top })
+    Some(Action::Monitor(options))
+}
+
+/// The values of one sample.
+struct Sample {
+    cpu: Reading,
+    gpu: Reading,
+    lists: Option<Lists>,
 }
 
 /// The screen for one sample, fitted to the window as it is now.
-fn draw(cpu: Reading, gpu: Reading, lists: Option<&Lists>, hint: Option<&str>) -> String {
-    let length = lists.map_or(0, |_| procs::list_length(height(), hint.is_some()));
-    let lists = lists.unwrap_or(&Lists {
-        cpu: None,
-        gpu: None,
-    });
-    ui::render(cpu, gpu, lists, length, hint)
+fn draw(sample: &Sample, peaks: Option<&Peaks>, hint: Option<&str>) -> String {
+    let extra = peaks.map_or(0, |_| Peaks::LINES) + usize::from(hint.is_some());
+    let lists = sample.lists.as_ref();
+    ui::render(&Screen {
+        cpu: sample.cpu,
+        gpu: sample.gpu,
+        peaks,
+        lists,
+        length: lists.map_or(0, |_| procs::list_length(height(), extra)),
+        hint,
+    })
 }
 
 /// Moves back to the first line of a screen that was just drawn.
@@ -112,8 +138,7 @@ fn to_top(screen: &str) -> String {
 
 /// Redraws until asked to stop or stdout can no longer be written.
 fn run(
-    interval: Duration,
-    top: bool,
+    options: Options,
     signals: &Receiver<Event>,
     console: &Console,
     out: &mut impl Write,
@@ -121,14 +146,20 @@ fn run(
     let mut cpu = CpuSampler::new();
     let gpu = Gpu::new();
     // Without `--top` no process is ever read.
-    let mut processes = top.then(ProcessSampler::new);
-    let mut wait = interval.min(WARMUP);
+    let mut processes = options.top.then(ProcessSampler::new);
+    let mut peaks = Peaks::default();
+    let mut wait = options.interval.min(WARMUP);
     // `ENTER` draws a new table where the cursor is; moving up redraws it in place.
     let mut prefix = term::ENTER.to_string();
     loop {
-        let readings = (cpu.sample(), gpu.sample());
-        let lists = processes.as_mut().map(|sampler| sampler.sample(&gpu));
-        let mut screen = draw(readings.0, readings.1, lists.as_ref(), cpu.hint());
+        let sample = Sample {
+            cpu: cpu.sample(),
+            gpu: gpu.sample(),
+            lists: processes.as_mut().map(|sampler| sampler.sample(&gpu)),
+        };
+        peaks.update(sample.cpu, sample.gpu);
+        let shown = options.peak.then_some(&peaks);
+        let mut screen = draw(&sample, shown, cpu.hint());
         if in_background() {
             prefix = term::ENTER.to_string();
         } else {
@@ -142,7 +173,7 @@ fn run(
         let event = loop {
             match signals.recv_timeout(wait.saturating_sub(started.elapsed())) {
                 Ok(Event::Resize) if !in_background() => {
-                    screen = draw(readings.0, readings.1, lists.as_ref(), cpu.hint());
+                    screen = draw(&sample, shown, cpu.hint());
                     write!(out, "{}{}{screen}", term::CLEAR, term::ENTER)?;
                     out.flush()?;
                     prefix = to_top(&screen);
@@ -152,7 +183,7 @@ fn run(
             }
         };
         match event {
-            Err(RecvTimeoutError::Timeout) => wait = interval,
+            Err(RecvTimeoutError::Timeout) => wait = options.interval,
             Ok(Event::Resume) => prefix = term::ENTER.to_string(),
             Ok(Event::Suspend) => {
                 write!(out, "{}", term::LEAVE)?;
@@ -193,8 +224,8 @@ fn update() -> ExitCode {
 
 fn main() -> ExitCode {
     update::clean_up();
-    let (interval, top) = match parse_args(std::env::args().skip(1)) {
-        Some(Action::Monitor { interval, top }) => (interval, top),
+    let options = match parse_args(std::env::args().skip(1)) {
+        Some(Action::Monitor(options)) => options,
         Some(Action::Update) => return update(),
         // `print!` would panic if the reader is gone, as in `cgmonitor --help | head -1`.
         Some(Action::Help) => return print(USAGE),
@@ -218,7 +249,7 @@ fn main() -> ExitCode {
     let console = Console::new();
     let mut out = io::stdout().lock();
     // A write error means the terminal or pipe is gone: exit quietly.
-    let _ = run(interval, top, &signals, &console, &mut out);
+    let _ = run(options, &signals, &console, &mut out);
     let _ = write!(out, "{}", term::LEAVE);
     let _ = out.flush();
     ExitCode::SUCCESS
@@ -234,18 +265,30 @@ mod tests {
 
     fn parse(args: &[&str]) -> Option<Duration> {
         match action(args)? {
-            Action::Monitor { interval, .. } => Some(interval),
+            Action::Monitor(options) => Some(options.interval),
             _ => None,
         }
     }
 
     #[test]
+    fn peaks_are_off_unless_asked_for() {
+        let peak = |args: &[&str]| match action(args) {
+            Some(Action::Monitor(options)) => options.peak,
+            other => panic!("{other:?}"),
+        };
+        assert!(!peak(&["--top"]));
+        assert!(peak(&["--peak"]));
+        assert!(peak(&["-n", "2", "--peak", "--top"]));
+    }
+
+    #[test]
     fn process_lists_are_off_unless_asked_for() {
         let monitor = |seconds, top| {
-            Some(Action::Monitor {
+            Some(Action::Monitor(Options {
                 interval: Duration::from_secs(seconds),
                 top,
-            })
+                peak: false,
+            }))
         };
         assert_eq!(action(&[]), monitor(1, false));
         assert_eq!(action(&["--top"]), monitor(1, true));
@@ -283,7 +326,7 @@ mod tests {
 
     #[test]
     fn help_names_every_argument() {
-        for word in ["-n", "--top", "update", "--help", "--version"] {
+        for word in ["-n", "--top", "--peak", "update", "--help", "--version"] {
             assert!(USAGE.contains(word), "{word}");
         }
     }

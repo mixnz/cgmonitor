@@ -111,13 +111,14 @@ pub fn gpu_rows(uses: &[GpuUse], processes: &[Proc]) -> Vec<Row> {
 }
 
 /// Rows per list that fit a window of `height` lines; `None` or 0 means unknown.
-pub fn list_length(height: Option<u16>, hint: bool) -> usize {
+/// `extra` counts the other lines under the table: peaks and hint.
+pub fn list_length(height: Option<u16>, extra: usize) -> usize {
     // Table, blank lines, list headers and the line the cursor ends on.
     const OTHER_LINES: usize = 3 + 2 + 2 + 1;
     let Some(height) = height.filter(|&height| height > 0) else {
         return TOP;
     };
-    let free = usize::from(height).saturating_sub(OTHER_LINES + usize::from(hint));
+    let free = usize::from(height).saturating_sub(OTHER_LINES + extra);
     (free / 2).min(TOP)
 }
 
@@ -212,18 +213,19 @@ mod tests {
     #[test]
     fn list_length_follows_the_window_height() {
         // 3 table lines, 2 blank lines, 2 headers and the cursor line are not rows.
-        for (height, hint, length) in [
-            (None, false, 5),
-            (Some(0), false, 5),
-            (Some(50), false, 5),
-            (Some(18), false, 5),
-            (Some(17), false, 4),
-            (Some(18), true, 4),
-            (Some(10), false, 1),
-            (Some(9), false, 0),
-            (Some(2), true, 0),
+        for (height, extra, length) in [
+            (None, 0, 5),
+            (Some(0), 0, 5),
+            (Some(50), 0, 5),
+            (Some(18), 0, 5),
+            (Some(17), 0, 4),
+            (Some(18), 1, 4),
+            (Some(20), 3, 4),
+            (Some(10), 0, 1),
+            (Some(9), 0, 0),
+            (Some(2), 1, 0),
         ] {
-            assert_eq!(list_length(height, hint), length, "{height:?} {hint}");
+            assert_eq!(list_length(height, extra), length, "{height:?} {extra}");
         }
     }
 }

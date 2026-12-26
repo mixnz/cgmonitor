@@ -22,15 +22,55 @@ pub struct Reading {
     pub power: Option<f32>,
 }
 
-/// The table, the process lists with `length` rows each, and the hint line if there is one;
+/// Highest temperature and power since the start; the other fields stay empty.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
+pub struct Peaks {
+    pub cpu: Reading,
+    pub gpu: Reading,
+}
+
+impl Peaks {
+    /// Lines the peaks add under the table.
+    pub const LINES: usize = 2;
+
+    pub fn update(&mut self, cpu: Reading, gpu: Reading) {
+        for (peak, now) in [(&mut self.cpu, cpu), (&mut self.gpu, gpu)] {
+            peak.temp = highest(peak.temp, now.temp);
+            peak.power = highest(peak.power, now.power);
+        }
+    }
+}
+
+fn highest(a: Option<f32>, b: Option<f32>) -> Option<f32> {
+    match (a, b) {
+        (Some(a), Some(b)) => Some(a.max(b)),
+        _ => a.or(b),
+    }
+}
+
+/// Everything one screen shows.
+#[derive(Default)]
+pub struct Screen<'a> {
+    pub cpu: Reading,
+    pub gpu: Reading,
+    pub peaks: Option<&'a Peaks>,
+    pub lists: Option<&'a Lists>,
+    /// Rows of each process list; 0 hides the lists.
+    pub length: usize,
+    pub hint: Option<&'a str>,
+}
+
+/// The table, the peaks, the process lists and the hint line, as far as each is wanted;
 /// every line ends in clear-to-end-of-line.
-pub fn render(
-    cpu: Reading,
-    gpu: Reading,
-    lists: &Lists,
-    length: usize,
-    hint: Option<&str>,
-) -> String {
+pub fn render(view: &Screen) -> String {
+    let &Screen {
+        cpu,
+        gpu,
+        peaks,
+        lists,
+        length,
+        hint,
+    } = view;
     let mut screen = format!(
         "      Usage    Temp{:>18}{:>8}\x1b[K\n{}{}",
         "Memory",
@@ -38,7 +78,11 @@ pub fn render(
         row("CPU", cpu),
         row("GPU", gpu)
     );
-    if length > 0 {
+    if let Some(peaks) = peaks {
+        screen.push_str(&peak_row("CPU", peaks.cpu));
+        screen.push_str(&peak_row("GPU", peaks.gpu));
+    }
+    if let Some(lists) = lists.filter(|_| length > 0) {
         list(
             &mut screen,
             ["Top CPU", "CPU", "RAM"],
@@ -104,6 +148,17 @@ fn size_cell(bytes: Option<u64>) -> String {
     }
 }
 
+/// Temperature and power under the same columns as the table.
+fn peak_row(name: &str, peak: Reading) -> String {
+    format!(
+        "Peak {name}{:>3}{:>8}{:>18}{:>8}\x1b[K\n",
+        "",
+        cell(peak.temp, "°C"),
+        "",
+        cell(peak.power, "W")
+    )
+}
+
 fn row(name: &str, reading: Reading) -> String {
     format!(
         "{name}{:>8}{:>8}{:>18}{:>8}\x1b[K\n",
@@ -145,7 +200,50 @@ mod tests {
     }
 
     fn table(cpu: Reading, gpu: Reading, hint: Option<&str>) -> String {
-        render(cpu, gpu, &Lists::default(), 0, hint)
+        render(&Screen {
+            cpu,
+            gpu,
+            hint,
+            ..Screen::default()
+        })
+    }
+
+    fn heat(temp: Option<f32>, power: Option<f32>) -> Reading {
+        Reading {
+            temp,
+            power,
+            ..Reading::default()
+        }
+    }
+
+    #[test]
+    fn peaks_keep_the_highest_value_seen() {
+        let mut peaks = Peaks::default();
+        peaks.update(heat(Some(40.0), None), heat(Some(70.0), Some(100.0)));
+        peaks.update(heat(Some(80.0), Some(30.0)), heat(Some(60.0), Some(175.0)));
+        peaks.update(heat(None, Some(10.0)), heat(None, None));
+        assert_eq!(peaks.cpu, heat(Some(80.0), Some(30.0)));
+        assert_eq!(peaks.gpu, heat(Some(70.0), Some(175.0)));
+    }
+
+    #[test]
+    fn peaks_sit_under_their_columns() {
+        let peaks = Peaks {
+            cpu: heat(Some(72.0), None),
+            gpu: heat(Some(101.0), Some(185.0)),
+        };
+        let screen = render(&Screen {
+            peaks: Some(&peaks),
+            ..Screen::default()
+        });
+        let lines: Vec<&str> = screen.lines().skip(3).collect();
+        assert_eq!(
+            lines,
+            [
+                "Peak CPU      72 °C                       N/A\x1b[K",
+                "Peak GPU     101 °C                     185 W\x1b[K",
+            ]
+        );
     }
 
     #[test]
@@ -223,13 +321,12 @@ mod tests {
             cpu: Some(vec![process(4242, "python", 4 * GIB + GIB / 10)]),
             gpu: None,
         };
-        let screen = render(
-            Reading::default(),
-            Reading::default(),
-            &lists,
-            2,
-            Some("do this"),
-        );
+        let screen = render(&Screen {
+            lists: Some(&lists),
+            length: 2,
+            hint: Some("do this"),
+            ..Screen::default()
+        });
         let lines: Vec<&str> = screen.lines().skip(3).collect();
         assert_eq!(
             lines,
@@ -257,7 +354,11 @@ mod tests {
             )]),
             gpu: Some(Vec::new()),
         };
-        let screen = render(Reading::default(), Reading::default(), &lists, 1, None);
+        let screen = render(&Screen {
+            lists: Some(&lists),
+            length: 1,
+            ..Screen::default()
+        });
         assert_eq!(
             screen.lines().nth(5).unwrap(),
             "      1  a]0;xvery-long-pr   12.4 %   300 MiB\x1b[K"

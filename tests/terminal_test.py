@@ -121,6 +121,16 @@ def redrawn_lines(rows):
 check("a tall window shows 5 processes per list", redrawn_lines(40) == 17)
 check("a short window shortens both lists", redrawn_lines(12) == 11)
 check("a very short window drops the lists", redrawn_lines(6) == 3)
+
+check("shows no peaks without --peak", "Peak" not in start)
+peak = Monitor(interval="30", options=("--top", "--peak"))
+peaks = peak.read(1.0)
+check("--peak shows both peak lines", "Peak CPU" in peaks and "Peak GPU" in peaks)
+fcntl.ioctl(peak.fd, termios.TIOCSWINSZ, struct.pack("HHHH", 14, 80, 0, 0))
+# 5 table lines, then 2 blocks of a blank line, a header and 2 rows.
+check("peak lines leave fewer rows for the lists",
+      peak.read(0.5).split("\x1b[2J")[-1].count("\n") == 13)
+peak.kill()
 slow.kill()
 
 os.write(app.fd, b"\x1a")  # Ctrl+Z

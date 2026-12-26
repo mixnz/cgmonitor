@@ -20,3 +20,4 @@ Status: active
 - 2026-12-26: Windows per-process GPU data from the `GPU Engine` and `GPU Process Memory` counters (`Local Usage`), filtered to NVIDIA adapters through DXGI. Reason: NVML gives no memory there; `Dedicated Usage` was wrong on real hardware. By: author, design approved by owner.
 - 2026-12-26: `cgmonitor update` runs the published installer instead of downloading in Rust. Reason: no HTTP or archive crates; checksum and `sudo` handling stay in one place. By: owner.
 - 2026-12-26: The process lists are hidden unless `--top` is given, replacing "always shown". By: owner.
+- 2026-12-26: Peak temperature and power behind `--peak`, keeping the default screen small. By: author, following the choice made for `--top`.
