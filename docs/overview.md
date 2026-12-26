@@ -6,8 +6,8 @@ Status: M6 done; update command added, released as v0.7.0
 A terminal app that shows CPU and NVIDIA GPU usage and temperature, refreshed every N seconds. It must be fast and light.
 
 ## Goals
-- `cgmonitor [-n seconds]`, default 1; decimals allowed, minimum 0.1.
-- Metrics: CPU and GPU usage and temperature, RAM and VRAM, CPU and GPU power where readable, the top 5 processes by CPU and by GPU.
+- `cgmonitor [-n seconds] [--top]`, default 1; decimals allowed, minimum 0.1.
+- Metrics: CPU and GPU usage and temperature, RAM and VRAM, CPU and GPU power where readable, with `--top` the top 5 processes by CPU and by GPU.
 
 ## Non-goals (first version)
 - Multiple GPUs, per-core usage, graphs, logging, config files, systems other than Linux and Windows.

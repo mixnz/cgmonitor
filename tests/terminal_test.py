@@ -29,10 +29,10 @@ def check(name, passed):
 
 
 class Monitor:
-    def __init__(self, interval="0.2"):
+    def __init__(self, interval="0.2", options=("--top",)):
         self.pid, self.fd = pty.fork()
         if self.pid == 0:
-            os.execv(BINARY, [BINARY, "-n", interval])
+            os.execv(BINARY, [BINARY, "-n", interval, *options])
         self.seen = ""  # output consumed while waiting
 
     def read(self, seconds=0.6):
@@ -84,6 +84,11 @@ check("Ctrl+S does not freeze the screen", app.read().count("Usage") > 0)
 check("flow control is off while running", not app.flow_control())
 
 check("lists the CPU and GPU processes", "Top CPU" in start and "Top GPU" in start)
+
+plain = Monitor(options=())
+table = plain.read()
+check("shows no process lists without --top", "Usage" in table and "Top " not in table)
+plain.kill()
 
 # A long interval shows that a resize redraws at once, without waiting for the next sample.
 slow = Monitor(interval="30")

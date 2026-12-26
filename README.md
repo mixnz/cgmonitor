@@ -1,6 +1,8 @@
 # cgmonitor
 
-Lightweight terminal monitor for CPU and NVIDIA GPU usage, temperature, memory and power, with the busiest processes.
+Lightweight terminal monitor for CPU and NVIDIA GPU usage, temperature, memory and power, and optionally the busiest processes.
+
+`cgmonitor --top`:
 
 ```
       Usage    Temp            Memory   Power
@@ -62,6 +64,7 @@ The embedded PawnIO module is LGPL-2.1-or-later, see [assets/pawnio](assets/pawn
 ```bash
 cgmonitor          # refresh every second
 cgmonitor -n 0.5   # refresh every 0.5 s (minimum 0.1)
+cgmonitor --top    # also list the busiest processes
 cgmonitor update   # install the latest release over this one
 ```
 
@@ -88,7 +91,7 @@ Precise power readings can leak information about what other programs are comput
 
 ## Limits
 
-- The process lists show up to 5 rows each; a short window shows fewer. CPU % is a share of the whole machine.
+- The process lists (`--top`) show up to 5 rows each; a short window shows fewer. CPU % is a share of the whole machine.
 - CPU temperature covers Intel only: the `coretemp` driver on Linux, PawnIO on Windows. CPU power needs RAPL (first package only). Otherwise they show `N/A`.
 - GPU values need the NVIDIA driver and cover the first GPU only. GPU power shows `N/A` on GPUs without a readable sensor, which includes many laptops.
 - A full row is 45 columns; narrower terminals cut it off.

@@ -40,8 +40,11 @@ const RESUME_GRACE: Duration = Duration::from_millis(100);
 
 #[derive(Debug, PartialEq)]
 enum Action {
-    /// Show the table, refreshed at this interval.
-    Monitor(Duration),
+    /// Show the table, refreshed at this interval, with the process lists if `top`.
+    Monitor {
+        interval: Duration,
+        top: bool,
+    },
     Update,
 }
 
@@ -53,9 +56,15 @@ fn parse_args(args: impl Iterator<Item = String>) -> Option<Action> {
         return args.next().is_none().then_some(Action::Update);
     }
     let mut interval = DEFAULT_INTERVAL;
+    let mut top = false;
     while let Some(arg) = args.next() {
-        if arg != "-n" {
-            return None;
+        match arg.as_str() {
+            "--top" => {
+                top = true;
+                continue;
+            }
+            "-n" => {}
+            _ => return None,
         }
         let seconds: f64 = args.next()?.parse().ok()?;
         interval = Duration::try_from_secs_f64(seconds).ok()?;
@@ -63,12 +72,16 @@ fn parse_args(args: impl Iterator<Item = String>) -> Option<Action> {
             return None;
         }
     }
-    Some(Action::Monitor(interval))
+    Some(Action::Monitor { interval, top })
 }
 
 /// The screen for one sample, fitted to the window as it is now.
-fn draw(cpu: Reading, gpu: Reading, lists: &Lists, hint: Option<&str>) -> String {
-    let length = procs::list_length(height(), hint.is_some());
+fn draw(cpu: Reading, gpu: Reading, lists: Option<&Lists>, hint: Option<&str>) -> String {
+    let length = lists.map_or(0, |_| procs::list_length(height(), hint.is_some()));
+    let lists = lists.unwrap_or(&Lists {
+        cpu: None,
+        gpu: None,
+    });
     ui::render(cpu, gpu, lists, length, hint)
 }
 
@@ -80,20 +93,22 @@ fn to_top(screen: &str) -> String {
 /// Redraws until asked to stop or stdout can no longer be written.
 fn run(
     interval: Duration,
+    top: bool,
     signals: &Receiver<Event>,
     console: &Console,
     out: &mut impl Write,
 ) -> io::Result<()> {
     let mut cpu = CpuSampler::new();
     let gpu = Gpu::new();
-    let mut processes = ProcessSampler::new();
+    // Without `--top` no process is ever read.
+    let mut processes = top.then(ProcessSampler::new);
     let mut wait = interval.min(WARMUP);
     // `ENTER` draws a new table where the cursor is; moving up redraws it in place.
     let mut prefix = term::ENTER.to_string();
     loop {
         let readings = (cpu.sample(), gpu.sample());
-        let lists = processes.sample(&gpu);
-        let mut screen = draw(readings.0, readings.1, &lists, cpu.hint());
+        let lists = processes.as_mut().map(|sampler| sampler.sample(&gpu));
+        let mut screen = draw(readings.0, readings.1, lists.as_ref(), cpu.hint());
         if in_background() {
             prefix = term::ENTER.to_string();
         } else {
@@ -107,7 +122,7 @@ fn run(
         let event = loop {
             match signals.recv_timeout(wait.saturating_sub(started.elapsed())) {
                 Ok(Event::Resize) if !in_background() => {
-                    screen = draw(readings.0, readings.1, &lists, cpu.hint());
+                    screen = draw(readings.0, readings.1, lists.as_ref(), cpu.hint());
                     write!(out, "{}{}{screen}", term::CLEAR, term::ENTER)?;
                     out.flush()?;
                     prefix = to_top(&screen);
@@ -153,11 +168,11 @@ fn update() -> ExitCode {
 
 fn main() -> ExitCode {
     update::clean_up();
-    let interval = match parse_args(std::env::args().skip(1)) {
-        Some(Action::Monitor(interval)) => interval,
+    let (interval, top) = match parse_args(std::env::args().skip(1)) {
+        Some(Action::Monitor { interval, top }) => (interval, top),
         Some(Action::Update) => return update(),
         None => {
-            eprintln!("Usage: cgmonitor [-n seconds]  (default 1, minimum 0.1)");
+            eprintln!("Usage: cgmonitor [-n seconds] [--top]  (default 1, minimum 0.1)");
             eprintln!("       cgmonitor update");
             return ExitCode::from(2);
         }
@@ -174,7 +189,7 @@ fn main() -> ExitCode {
     let console = Console::new();
     let mut out = io::stdout().lock();
     // A write error means the terminal or pipe is gone: exit quietly.
-    let _ = run(interval, &signals, &console, &mut out);
+    let _ = run(interval, top, &signals, &console, &mut out);
     let _ = write!(out, "{}", term::LEAVE);
     let _ = out.flush();
     ExitCode::SUCCESS
@@ -190,9 +205,23 @@ mod tests {
 
     fn parse(args: &[&str]) -> Option<Duration> {
         match action(args)? {
-            Action::Monitor(interval) => Some(interval),
+            Action::Monitor { interval, .. } => Some(interval),
             Action::Update => None,
         }
+    }
+
+    #[test]
+    fn process_lists_are_off_unless_asked_for() {
+        let monitor = |seconds, top| {
+            Some(Action::Monitor {
+                interval: Duration::from_secs(seconds),
+                top,
+            })
+        };
+        assert_eq!(action(&[]), monitor(1, false));
+        assert_eq!(action(&["--top"]), monitor(1, true));
+        assert_eq!(action(&["--top", "-n", "2"]), monitor(2, true));
+        assert_eq!(action(&["-n", "2", "--top"]), monitor(2, true));
     }
 
     #[test]

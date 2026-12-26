@@ -2,7 +2,7 @@ Status: implemented (M6); checked on real hardware
 
 # Process lists
 
-Under the table: the 5 processes using the most CPU and the 5 using the most GPU, refreshed with it.
+Shown with `--top` only. Under the table: the 5 processes using the most CPU and the 5 using the most GPU, refreshed with it.
 
 ```
     PID  Top CPU                CPU       RAM

@@ -54,7 +54,7 @@ jobs:
       - name: Run the binary for a few seconds
         shell: powershell
         run: |
-          $app = Start-Process target\release\cgmonitor.exe -RedirectStandardOutput screen.txt -PassThru
+          $app = Start-Process target\release\cgmonitor.exe -ArgumentList '--top' -RedirectStandardOutput screen.txt -PassThru
           Start-Sleep 3
           if ($app.HasExited) { throw "cgmonitor exited early" }
           Stop-Process $app
