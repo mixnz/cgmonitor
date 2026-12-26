@@ -17,9 +17,7 @@ function Install-Cgmonitor {
 
     $repo = 'mixnz/cgmonitor'
     $version = $env:CGMONITOR_VERSION
-    if (-not $version) {
-        $version = (Invoke-RestMethod -UseBasicParsing "https://api.github.com/repos/$repo/releases/latest").tag_name
-    }
+    if (-not $version) { $version = Get-LatestVersion $repo }
     $version = 'v' + ($version -replace '^v', '')
     if ($version -notmatch '^v\d+\.\d+\.\d+$') { throw "cgmonitor install: invalid version: $version" }
 
@@ -56,6 +54,18 @@ function Install-Cgmonitor {
 
     Write-Host "Installed cgmonitor $version to $dir\cgmonitor.exe"
     if (-not $current) { Add-ToUserPath $dir }
+}
+
+# The "latest" page redirects to the tag of the newest release. The API would say the same,
+# but it allows only 60 requests an hour per address.
+function Get-LatestVersion([string]$repo) {
+    $url = "https://github.com/$repo/releases/latest"
+    try { $response = (Invoke-WebRequest -UseBasicParsing -Uri $url).BaseResponse }
+    catch { throw "cgmonitor install: cannot reach $url" }
+    # Windows PowerShell and PowerShell 7 name the final address differently.
+    $final = $response.ResponseUri
+    if (-not $final) { $final = $response.RequestMessage.RequestUri }
+    return "$final".Split('/')[-1]
 }
 
 function Add-ToUserPath([string]$dir) {

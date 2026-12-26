@@ -7,7 +7,7 @@ Repository: `github.com/mixnz/cgmonitor`, branch `master`.
 - `.github/workflows/ci.yml`: on pushes to `master` and on pull requests; a Linux and a Windows job. The Windows job uploads `cgmonitor.exe` as an artifact for manual testing.
 - `.github/workflows/release.yml`: on `v*` tags; builds both, then publishes one GitHub Release with a `.tar.gz`, a `.zip` and their SHA-256 files.
 - Targets: Linux x86_64 (built on `ubuntu-22.04`, glibc 2.35; no musl, it could not load NVML) and Windows x86_64 (static C runtime).
-- Installers (repo root, served from `master`): `install.sh` (`/usr/local/bin`, `sudo` only to write there) and `install.ps1` (`%LOCALAPPDATA%`, no admin). Both check SHA-256 and rely on the archive names. Tests: `tests/install_test.sh`, `tests/install_test.ps1`.
+- Installers (repo root, served from `master`): `install.sh` (`/usr/local/bin`, `sudo` only to write there) and `install.ps1` (`%LOCALAPPDATA%`, no admin). Both check SHA-256 and rely on the archive names. Tests: `tests/install_test.sh`, `tests/install_test.ps1`. Neither uses the GitHub API (60 requests an hour per address): the latest version comes from the redirect of the releases page. The Windows CI job also installs for real.
 - Not provided: arm64, `.deb`, crates.io.
 
 ## Making a release

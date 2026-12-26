@@ -18,8 +18,13 @@ function New-Release([string]$version, [string]$hash) {
 }
 
 # Functions take precedence over cmdlets, so the installer downloads from the fixtures.
-function Invoke-RestMethod { [pscustomobject]@{ tag_name = 'v0.5.0' } }
+# The API allows few requests per address, so the installer must not depend on it.
+function Invoke-RestMethod { throw 'API rate limit exceeded' }
 function Invoke-WebRequest([switch]$UseBasicParsing, [string]$Uri, [string]$OutFile) {
+    if ($Uri -like '*/releases/latest') {
+        $final = [Uri]($Uri -replace 'latest$', 'tag/v0.5.0')
+        return [pscustomobject]@{ BaseResponse = [pscustomobject]@{ ResponseUri = $final } }
+    }
     $relative = $Uri -replace '^.*/releases/download/', ''
     Copy-Item (Join-Path $releases $relative) $OutFile
 }
