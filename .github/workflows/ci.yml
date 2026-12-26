@@ -16,6 +16,7 @@ jobs:
       - name: Install Rust
         run: rustup toolchain install stable --profile minimal -c clippy,rustfmt && rustup default stable
       - run: sh tests/install_test.sh
+      - run: sh tests/wait_ci_test.sh
       - run: cargo fmt --check
       - run: cargo clippy --all-targets --locked -- -D warnings
       - run: cargo test --locked

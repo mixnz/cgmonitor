@@ -12,5 +12,8 @@ Repository: `github.com/mixnz/cgmonitor`, branch `master`.
 
 ## Making a release
 1. Set `version` in `Cargo.toml`, run `cargo build` to update `Cargo.lock`, commit and push.
-2. Wait for CI to pass.
+2. Wait for CI to pass: `sh scripts/wait_ci.sh`.
 3. `git tag v<version> && git push origin v<version>`. The tag must equal the version.
+4. `sh scripts/wait_ci.sh v<version> Release`.
+
+`scripts/wait_ci.sh [commit] [workflow]` needs `gh` with `gh auth login`. It prints one line and exits 0 (success), 1 (failed) or 2 (unknown); run it in the background rather than polling by hand. Test: `tests/wait_ci_test.sh`.
